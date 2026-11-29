@@ -1,21 +1,23 @@
 // The floating gift button — Leafhaus's own take on the floating
 // promo gift in the reference app's Me screen: a gold circle with a
-// gift icon, bobbing gently above the tab bar, with a confetti burst
-// every few seconds. Tapping it opens the Me tab (vouchers live
-// under My Benefits there).
+// little gift box drawn from plain Views, bobbing gently above the
+// tab bar. Every few seconds the box OPENS: its lid lifts and tilts
+// away, confetti spills out of the box, and the lid settles back.
+// Tapping it opens the Me tab (vouchers live under My Benefits there).
 //
-// The gift is Leafhaus's own (Ionicons, gold on the theme) — no brand
+// The gift is Leafhaus's own (theme colours, no icon font) — no brand
 // imagery from the reference app is used anywhere here. Motion uses
-// React Native's built-in Animated API; no new package.
+// React Native's built-in Animated API; no new package. One shared
+// `open` value (0..1) drives the lid and the confetti together, so
+// the burst always lines up with the lid lifting.
 
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { COLORS } from '../theme';
 
 // Seven confetti dots around the gift. Each has its own colour and
-// burst direction (angle); the burst value (0..1) is shared, and each
-// dot interpolates it into its own outward flight and fade.
+// spill direction (angle); the shared `open` value is interpolated
+// into each dot's outward flight and fade.
 const CONFETTI_COLORS = [
   '#9c7c2e',
   '#1e3a2f',
@@ -32,7 +34,7 @@ const CONFETTI = CONFETTI_COLORS.map((color, i) => {
 
 export default function FloatingGift({ onPress }) {
   const bob = useRef(new Animated.Value(0)).current;
-  const burst = useRef(new Animated.Value(0)).current;
+  const open = useRef(new Animated.Value(0)).current;
 
   // Gentle up-down bob, forever.
   useEffect(() => {
@@ -56,26 +58,28 @@ export default function FloatingGift({ onPress }) {
     return () => bobbing.stop();
   }, [bob]);
 
-  // Confetti burst every few seconds: dots fly out and fade, then reset.
+  // The box opens every few seconds: lid lifts and tilts, confetti
+  // spills out, lid closes again.
   useEffect(() => {
-    const bursting = Animated.loop(
+    const opening = Animated.loop(
       Animated.sequence([
-        Animated.delay(2400),
-        Animated.timing(burst, {
+        Animated.delay(2600),
+        Animated.timing(open, {
           toValue: 1,
-          duration: 700,
+          duration: 500,
           useNativeDriver: true,
         }),
-        Animated.timing(burst, {
+        Animated.delay(200),
+        Animated.timing(open, {
           toValue: 0,
-          duration: 0,
+          duration: 400,
           useNativeDriver: true,
         }),
       ])
     );
-    bursting.start();
-    return () => bursting.stop();
-  }, [burst]);
+    opening.start();
+    return () => opening.stop();
+  }, [open]);
 
   return (
     <Animated.View style={[styles.float, { transform: [{ translateY: bob }] }]}>
@@ -87,19 +91,19 @@ export default function FloatingGift({ onPress }) {
             styles.confetti,
             { backgroundColor: dot.color },
             {
-              opacity: burst.interpolate({
-                inputRange: [0, 0.3, 1],
+              opacity: open.interpolate({
+                inputRange: [0, 0.5, 1],
                 outputRange: [0, 1, 0],
               }),
               transform: [
                 {
-                  translateX: burst.interpolate({
+                  translateX: open.interpolate({
                     inputRange: [0, 1],
                     outputRange: [0, dot.dx],
                   }),
                 },
                 {
-                  translateY: burst.interpolate({
+                  translateY: open.interpolate({
                     inputRange: [0, 1],
                     outputRange: [0, dot.dy],
                   }),
@@ -116,7 +120,44 @@ export default function FloatingGift({ onPress }) {
         accessibilityRole="button"
         accessibilityLabel="Gift"
       >
-        <Ionicons name="gift" size={26} color={COLORS.navy} />
+        <View style={styles.gift}>
+          <View style={styles.giftBody}>
+            <View style={styles.giftBodyRibbon} />
+          </View>
+          <Animated.View
+            testID="gift-lid"
+            style={[
+              styles.giftLid,
+              {
+                transform: [
+                  {
+                    translateY: open.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, -16],
+                    }),
+                  },
+                  {
+                    translateX: open.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, -5],
+                    }),
+                  },
+                  {
+                    rotate: open.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['0deg', '-18deg'],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <View style={styles.giftBowLeft} />
+            <View style={styles.giftBowRight} />
+            <View style={styles.giftLidRect} />
+            <View style={styles.giftLidRibbon} />
+          </Animated.View>
+        </View>
       </TouchableOpacity>
     </Animated.View>
   );
@@ -150,5 +191,68 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
+  },
+  gift: {
+    width: 34,
+    height: 34,
+  },
+  giftBody: {
+    position: 'absolute',
+    left: 3,
+    top: 14,
+    width: 28,
+    height: 20,
+    backgroundColor: COLORS.navy,
+    borderRadius: 2,
+  },
+  giftBodyRibbon: {
+    position: 'absolute',
+    left: 12,
+    top: 0,
+    width: 4,
+    height: 20,
+    backgroundColor: COLORS.gold,
+  },
+  giftLid: {
+    position: 'absolute',
+    left: 1,
+    top: 0,
+    width: 32,
+    height: 14,
+  },
+  giftLidRect: {
+    position: 'absolute',
+    left: 0,
+    top: 6,
+    width: 32,
+    height: 8,
+    backgroundColor: COLORS.navy,
+    borderRadius: 2,
+  },
+  giftLidRibbon: {
+    position: 'absolute',
+    left: 14,
+    top: 6,
+    width: 4,
+    height: 8,
+    backgroundColor: COLORS.gold,
+  },
+  giftBowLeft: {
+    position: 'absolute',
+    left: 8,
+    top: 0,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: COLORS.gold,
+  },
+  giftBowRight: {
+    position: 'absolute',
+    left: 17,
+    top: 0,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: COLORS.gold,
   },
 });
