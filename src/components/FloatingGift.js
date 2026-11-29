@@ -18,6 +18,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { COLORS } from '../theme';
+import { useLanguage } from '../i18n';
 
 // Seven confetti dots around the gift. Each has its own colour and
 // spill direction (angle); the shared `open` value is interpolated
@@ -39,6 +40,7 @@ const CONFETTI = CONFETTI_COLORS.map((color, i) => {
 export default function FloatingGift({ onPress }) {
   const bob = useRef(new Animated.Value(0)).current;
   const open = useRef(new Animated.Value(0)).current;
+  const { t } = useLanguage();
 
   // Gentle up-down bob, forever.
   useEffect(() => {
@@ -122,7 +124,7 @@ export default function FloatingGift({ onPress }) {
         onPress={onPress}
         testID="floating-gift"
         accessibilityRole="button"
-        accessibilityLabel="Gift"
+        accessibilityLabel={t('gift.label')}
       >
         <View style={styles.gift}>
           <View style={styles.giftBody}>

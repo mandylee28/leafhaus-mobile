@@ -7,14 +7,16 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { COLORS } from './theme';
+import { useLanguage } from './i18n';
 
 export default function Header({ title }) {
   const navigation = useNavigation();
+  const { t } = useLanguage();
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.bar}>
         <TouchableOpacity style={styles.side} testID="header-back" onPress={() => navigation.goBack()}>
-          <Text style={styles.back}>‹ Back</Text>
+          <Text style={styles.back}>{t('header.back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{title}</Text>
         <View style={styles.side} />

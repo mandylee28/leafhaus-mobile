@@ -1,1 +1,21 @@
-{"expo":{"android":{"package":"com.leafhaus.app"},"ios":{"bundleIdentifier":"com.leafhaus.app","supportsTablet":true},"name":"Leafhaus","newArchEnabled":true,"orientation":"portrait","scheme":"leafhaus","slug":"leafhaus","userInterfaceStyle":"light","version":"1.0.0"}}
+{
+  "expo": {
+    "android": {
+      "package": "com.leafhaus.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.leafhaus.app",
+      "supportsTablet": true
+    },
+    "name": "Leafhaus",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "scheme": "leafhaus",
+    "slug": "leafhaus",
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "plugins": [
+      "expo-localization"
+    ]
+  }
+}

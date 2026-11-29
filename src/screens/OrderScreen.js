@@ -14,12 +14,14 @@ import {
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
-import { STATUS_STEPS, formatTime, money } from '../data';
+import { STATUS_STEPS, formatTime, localizeItemName, money } from '../data';
 import { fetchOrder, updateOrderStatus } from '../orders';
+import { optionLabel, paymentLabel, useLanguage } from '../i18n';
 
 export default function OrderScreen() {
   const route = useRoute();
   const { orderId } = route.params;
+  const { t, lang } = useLanguage();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
@@ -54,7 +56,7 @@ export default function OrderScreen() {
   if (loading) {
     return (
       <View style={styles.wrap}>
-        <Header title="Order Details" />
+        <Header title={t('order.title')} />
         <View style={styles.center}>
           <ActivityIndicator color={COLORS.navy} />
         </View>
@@ -65,9 +67,9 @@ export default function OrderScreen() {
   if (!order) {
     return (
       <View style={styles.wrap}>
-        <Header title="Order Details" />
+        <Header title={t('order.title')} />
         <View style={styles.center}>
-          <Text style={styles.muted}>Order not found.</Text>
+          <Text style={styles.muted}>{t('order.notFound')}</Text>
         </View>
       </View>
     );
@@ -77,13 +79,13 @@ export default function OrderScreen() {
 
   return (
     <View style={styles.wrap}>
-      <Header title="Order Details" />
+      <Header title={t('order.title')} />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.hero}>
-        <Text style={styles.heroTitle}>{done ? 'ORDER COMPLETED' : `ORDER ${STATUS_STEPS[order.status].toUpperCase()}`}</Text>
-        <Text style={styles.heroLabel}>Pickup Number</Text>
+        <Text style={styles.heroTitle}>{done ? t('order.completedTitle') : t('order.statusTitle', { step: t('status.' + STATUS_STEPS[order.status]).toUpperCase() })}</Text>
+        <Text style={styles.heroLabel}>{t('order.pickupNumber')}</Text>
         <Text style={styles.pickup}>{order.pickupNumber}</Text>
-        <Text style={styles.leaves}>{order.leaves} Tea Leaves Earned!</Text>
+        <Text style={styles.leaves}>{t('order.leavesEarned', { leaves: order.leaves })}</Text>
       </View>
 
       <View style={styles.tracker}>
@@ -107,7 +109,7 @@ export default function OrderScreen() {
                     {isDone ? '✓' : i + 1}
                   </Text>
                 </View>
-                <Text style={[styles.stepLabel, isDone && styles.stepLabelDone]}>{step}</Text>
+                <Text style={[styles.stepLabel, isDone && styles.stepLabelDone]}>{t('status.' + step)}</Text>
               </View>
             );
           })}
@@ -115,16 +117,16 @@ export default function OrderScreen() {
       </View>
 
       <View style={styles.line}>
-        <Text style={styles.label}>Store</Text>
+        <Text style={styles.label}>{t('order.store')}</Text>
         <Text>{order.store}</Text>
       </View>
 
       {order.items.map((item, i) => (
         <View key={i} style={styles.itemRow}>
           <View>
-            <Text style={styles.itemName}>{item.name}</Text>
+            <Text style={styles.itemName}>{localizeItemName(item.name, lang)}</Text>
             <Text style={styles.itemMeta}>
-              {item.size}, {item.ice}, {item.sweet}
+              {optionLabel(lang, 'size', item.size)}, {optionLabel(lang, 'ice', item.ice)}, {optionLabel(lang, 'sweet', item.sweet)}
             </Text>
           </View>
           <Text>
@@ -135,21 +137,21 @@ export default function OrderScreen() {
 
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
-          <Text>Total discount</Text>
+          <Text>{t('order.totalDiscount')}</Text>
           <Text style={styles.discount}>- {money(order.discount)}</Text>
         </View>
         {order.voucher ? (
           <View style={styles.summaryRow}>
-            <Text>Voucher applied</Text>
+            <Text>{t('order.voucherApplied')}</Text>
             <Text>{order.voucher}</Text>
           </View>
         ) : null}
         <View style={[styles.summaryRow, styles.summaryTotal]}>
-          <Text style={styles.totalLabel}>Subtotal</Text>
+          <Text style={styles.totalLabel}>{t('order.subtotal')}</Text>
           <Text style={styles.totalLabel}>{money(order.total)}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text>{order.payment}</Text>
+          <Text>{paymentLabel(lang, order.payment)}</Text>
           <Text>{money(order.total)}</Text>
         </View>
       </View>
@@ -160,18 +162,18 @@ export default function OrderScreen() {
         onPress={() => setDetailsOpen((open) => !open)}
       >
         <Text style={styles.detailsToggleText}>
-          {detailsOpen ? 'Fold ⌃' : 'More Details ⌄'}
+          {detailsOpen ? t('order.fold') : t('order.moreDetails')}
         </Text>
       </TouchableOpacity>
 
       {detailsOpen ? (
         <>
           <View style={styles.line}>
-            <Text style={styles.label}>Order Time</Text>
+            <Text style={styles.label}>{t('order.orderTime')}</Text>
             <Text>{formatTime(order.time)}</Text>
           </View>
           <View style={styles.line}>
-            <Text style={styles.label}>Order Number</Text>
+            <Text style={styles.label}>{t('order.orderNumber')}</Text>
             <Text>{order.orderNumber}</Text>
           </View>
         </>
@@ -186,11 +188,11 @@ export default function OrderScreen() {
           <ActivityIndicator color="#fff" />
         ) : (
           <Text style={styles.primaryText}>
-            {done ? 'Order Completed' : 'Simulate: advance order status'}
+            {done ? t('order.completedButton') : t('order.advanceButton')}
           </Text>
         )}
       </TouchableOpacity>
-      <Text style={styles.hint}>Orders are saved in My Orders.</Text>
+      <Text style={styles.hint}>{t('order.savedHint')}</Text>
       </ScrollView>
     </View>
   );

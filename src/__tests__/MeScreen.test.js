@@ -8,7 +8,9 @@
 
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MARKETS } from '../data';
+import { LanguageProvider, LANGUAGE_STORAGE_KEY } from '../i18n';
 
 const mockSetMarket = jest.fn();
 const mockFetchOrders = jest.fn();
@@ -30,11 +32,14 @@ jest.mock('../orders', () => ({
 
 import MeScreen from '../screens/MeScreen';
 
-beforeEach(() => {
+beforeEach(async () => {
   mockSetMarket.mockClear();
   mockFetchOrders.mockClear();
   mockFetchOrders.mockResolvedValue([]);
   mockMarket = MARKETS[0];
+  // The language provider reads the saved language on mount, so a
+  // choice saved by an earlier test must not leak into the next one.
+  await AsyncStorage.clear();
 });
 
 describe('MeScreen', () => {
@@ -182,5 +187,67 @@ describe('MeScreen', () => {
     mockMarket = MARKETS[1];
     render(<MeScreen />);
     expect(screen.getByText('Singapore')).toBeOnTheScreen();
+  });
+});
+
+// The language selector (src/i18n.js): the Language row mirrors the
+// Market row — it opens a sheet with the four languages, and submitting
+// switches the whole screen at once. These tests render the real
+// LanguageProvider, so the switch is the real one, not a fake.
+describe('MeScreen language selector', () => {
+  function renderWithProvider() {
+    render(
+      <LanguageProvider>
+        <MeScreen />
+      </LanguageProvider>
+    );
+  }
+
+  // The Language row shows the current language, English by default.
+  test('the Language row shows English and opens the sheet', () => {
+    renderWithProvider();
+    expect(screen.getByText('Language')).toBeOnTheScreen();
+    expect(screen.getByText('English ›')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('language-row'));
+    expect(screen.getByText('Select Language')).toBeOnTheScreen();
+    expect(screen.getByText('English')).toBeOnTheScreen();
+    expect(screen.getByText('简体中文')).toBeOnTheScreen();
+    expect(screen.getByText('繁體中文')).toBeOnTheScreen();
+    expect(screen.getByText('Bahasa Melayu')).toBeOnTheScreen();
+    expect(screen.getByText('SUBMIT')).toBeOnTheScreen();
+  });
+
+  // Picking Bahasa Melayu and submitting switches the whole screen to
+  // Malay at once, and saves the choice on the device.
+  test('picking Bahasa Melayu and submitting switches the screen', async () => {
+    renderWithProvider();
+    fireEvent.press(screen.getByTestId('language-row'));
+    fireEvent.press(screen.getByTestId('language-ms'));
+    fireEvent.press(screen.getByTestId('language-submit'));
+    expect(await screen.findByText('AKAUN SAYA')).toBeOnTheScreen();
+    expect(screen.getByText('Bahasa Melayu ›')).toBeOnTheScreen();
+    expect(screen.getByText('Tetamu')).toBeOnTheScreen();
+    expect(await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ms');
+    expect(screen.queryByText('Select Language')).toBeNull();
+  });
+
+  // Closing the sheet without submitting keeps English.
+  test('closing the sheet without submitting keeps English', () => {
+    renderWithProvider();
+    fireEvent.press(screen.getByTestId('language-row'));
+    fireEvent.press(screen.getByTestId('language-ms'));
+    fireEvent.press(screen.getByTestId('language-sheet-close'));
+    expect(screen.queryByText('Select Language')).toBeNull();
+    expect(screen.getByText('MY ACCOUNT')).toBeOnTheScreen();
+  });
+
+  // The back button closes the sheet without applying either.
+  test('the back button closes the sheet without applying', () => {
+    renderWithProvider();
+    fireEvent.press(screen.getByTestId('language-row'));
+    fireEvent.press(screen.getByTestId('language-ms'));
+    fireEvent(screen.getByTestId('language-sheet'), 'onRequestClose');
+    expect(screen.queryByText('Select Language')).toBeNull();
+    expect(screen.getByText('MY ACCOUNT')).toBeOnTheScreen();
   });
 });

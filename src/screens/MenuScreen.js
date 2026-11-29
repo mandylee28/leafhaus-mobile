@@ -17,21 +17,24 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../theme';
-import { CATEGORIES, DRINKS, STORES, VOUCHERS, money } from '../data';
+import { CATEGORIES, DRINKS, STORES, VOUCHERS, localizeDrink, money } from '../data';
 import { isSupabaseConfigured, supabase } from '../supabase';
 import { useCart } from '../cart';
 import { useMarket } from '../market';
+import { useLanguage } from '../i18n';
 
 export default function MenuScreen() {
   const navigation = useNavigation();
   const { store, setStore } = useCart();
   const { market, setMarket } = useMarket();
+  const { t, lang } = useLanguage();
   const [stores, setStores] = useState(STORES);
   const [drinks, setDrinks] = useState(DRINKS);
   const [vouchers, setVouchers] = useState(VOUCHERS);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
-  const [dbStatus, setDbStatus] = useState('Checking database connection…');
+  // null = still checking, false = local mode, true = connected.
+  const [dbConnected, setDbConnected] = useState(null);
 
   // Only Malaysia has stores so far; Singapore shows a coming-soon card.
   const marketStores = market.id === 'MY' ? stores : [];
@@ -41,12 +44,10 @@ export default function MenuScreen() {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
-      setDbStatus(
-        'Local mode — orders are saved on this device only. Add your Supabase details in .env to use the database.'
-      );
+      setDbConnected(false);
       return;
     }
-    setDbStatus('Connected to the Supabase database.');
+    setDbConnected(true);
     (async () => {
       try {
         const storesRes = await supabase.from('stores').select('name').order('id');
@@ -90,12 +91,18 @@ export default function MenuScreen() {
   }, []);
 
   const q = query.trim().toLowerCase();
-  const visible = drinks.filter((d) => {
-    const inCategory = category === 'All' || d.category === category;
-    const inQuery =
-      !q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q);
-    return inCategory && inQuery;
-  });
+  // The menu is shown in the current language: names and descriptions
+  // come from the drink's own translations (database drinks have none,
+  // so they stay in English). Search matches the shown name/desc, and
+  // the drink handed to Customise is already localised.
+  const visible = drinks
+    .map((d) => localizeDrink(d, lang))
+    .filter((d) => {
+      const inCategory = category === 'All' || d.category === category;
+      const inQuery =
+        !q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q);
+      return inCategory && inQuery;
+    });
 
   return (
     <View style={styles.container}>
@@ -109,18 +116,20 @@ export default function MenuScreen() {
       {market.comingSoon ? (
         <View style={styles.comingSoon}>
           <Text style={styles.comingSoonTitle}>
-            {market.flag} {market.name} — Coming soon
+            {t('menu.comingSoonTitle', {
+              flag: market.flag,
+              name: t('market.' + market.id),
+            })}
           </Text>
           <Text style={styles.comingSoonText}>
-            Leafhaus stores are on their way to Singapore. Browse the
-            Malaysia menu for now.
+            {t('menu.comingSoonText')}
           </Text>
           <TouchableOpacity
             style={styles.comingSoonButton}
             onPress={() => setMarket('MY')}
           >
             <Text style={styles.comingSoonButtonText}>
-              Browse Malaysia stores
+              {t('menu.browseMalaysia')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -142,7 +151,7 @@ export default function MenuScreen() {
 
       <TextInput
         style={styles.search}
-        placeholder="Search drinks…"
+        placeholder={t('menu.searchPlaceholder')}
         value={query}
         onChangeText={setQuery}
         clearButtonMode="while-editing"
@@ -155,13 +164,13 @@ export default function MenuScreen() {
             style={[styles.chip, c === category && styles.chipSelected]}
             onPress={() => setCategory(c)}
           >
-            <Text style={[styles.chipText, c === category && styles.chipTextSelected]}>{c}</Text>
+            <Text style={[styles.chipText, c === category && styles.chipTextSelected]}>{t('category.' + c)}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
       {visible.length === 0 ? (
-        <Text style={styles.empty}>No drinks match your search.</Text>
+        <Text style={styles.empty}>{t('menu.emptySearch')}</Text>
       ) : (
         <View style={styles.grid}>
           {visible.map((item) => (
@@ -190,14 +199,20 @@ export default function MenuScreen() {
       )}
 
       <View style={styles.promo}>
-        <Text style={styles.promoTitle}>Welcome offer</Text>
+        <Text style={styles.promoTitle}>{t('menu.welcomeTitle')}</Text>
         <Text style={styles.promoText}>
-          Use voucher WELCOME50 for 50% off your first order.
+          {t('menu.welcomeText')}
         </Text>
       </View>
-      <Text style={styles.dbStatus}>{dbStatus}</Text>
+      <Text style={styles.dbStatus}>
+        {dbConnected === null
+          ? t('menu.checkingDb')
+          : dbConnected
+            ? t('menu.connected')
+            : t('menu.localMode')}
+      </Text>
       <Text style={styles.voucherHint}>
-        Vouchers: {Object.keys(vouchers).join(' · ')}
+        {t('menu.vouchers')} {Object.keys(vouchers).join(' · ')}
       </Text>
         </>
       )}

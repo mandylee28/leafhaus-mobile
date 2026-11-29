@@ -19,16 +19,18 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
-import { DRINKS, LEAVES_PER_ORDER, money } from '../data';
+import { DRINKS, LEAVES_PER_ORDER, localizeDrink, money } from '../data';
 import { useCart } from '../cart';
 import { useMarket } from '../market';
 import { saveOrder } from '../orders';
 import { calcTotals, unitPrice, voucherRate } from '../pricing';
+import { optionLabel, paymentLabel, useLanguage } from '../i18n';
 
 export default function CartScreen() {
   const navigation = useNavigation();
   const { cart, setQty, clearCart, store } = useCart();
   const { market } = useMarket();
+  const { t, lang } = useLanguage();
   const [voucherCode, setVoucherCode] = useState('');
   const [voucher, setVoucher] = useState(null); // { code, rate }
   const [voucherMsg, setVoucherMsg] = useState('');
@@ -51,10 +53,10 @@ export default function CartScreen() {
     if (rate) {
       const code = voucherCode.trim().toUpperCase();
       setVoucher({ code, rate });
-      setVoucherMsg(`Voucher applied: ${Math.round(rate * 100)}% off.`);
+      setVoucherMsg(t('cart.voucherApplied', { percent: Math.round(rate * 100) }));
     } else {
       setVoucher(null);
-      setVoucherMsg('That voucher code is not valid. Try WELCOME50, TEA20 or LEAF10.');
+      setVoucherMsg(t('cart.voucherInvalid'));
     }
   }
 
@@ -90,7 +92,7 @@ export default function CartScreen() {
       setVoucherCode('');
       navigation.navigate('Order', { orderId: order.id });
     } catch (e) {
-      Alert.alert('Could not place order', 'Please check your connection and try again.');
+      Alert.alert(t('cart.orderFailedTitle'), t('cart.orderFailedMessage'));
     } finally {
       setPlacing(false);
     }
@@ -99,11 +101,11 @@ export default function CartScreen() {
   if (cart.length === 0) {
     return (
       <View style={styles.container}>
-        <Header title="Your Cart" />
+        <Header title={t('cart.title')} />
         <View style={styles.emptyWrap}>
-          <Text style={styles.empty}>Your cart is empty.</Text>
+          <Text style={styles.empty}>{t('cart.empty')}</Text>
           <TouchableOpacity style={styles.primary} onPress={() => navigation.navigate('Home', { screen: 'Menu' })}>
-            <Text style={styles.primaryText}>Browse the Menu</Text>
+            <Text style={styles.primaryText}>{t('cart.browseMenu')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -112,10 +114,14 @@ export default function CartScreen() {
 
   return (
     <View style={styles.container}>
-      <Header title="Your Cart" />
+      <Header title={t('cart.title')} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {cart.map((item, i) => {
         const drink = DRINKS.find((d) => d.id === item.drinkId);
+        // The name on screen is localised; the order itself keeps the
+        // English name (see placeOrder), so the order history can
+        // localise it again later.
+        const shown = localizeDrink(drink, lang);
         const line = unitPrice(drink, item.size) * item.qty;
         return (
           <View key={i} style={styles.item}>
@@ -126,14 +132,14 @@ export default function CartScreen() {
                   style={styles.thumbImage}
                   resizeMode="contain"
                   testID={`cart-photo-${drink.id}`}
-                  accessibilityLabel={drink.name}
+                  accessibilityLabel={shown.name}
                 />
               ) : null}
             </View>
             <View style={styles.info}>
-              <Text style={styles.itemName}>{drink.name}</Text>
+              <Text style={styles.itemName}>{shown.name}</Text>
               <Text style={styles.itemMeta}>
-                {item.size}, {item.ice}, {item.sweet}
+                {optionLabel(lang, 'size', item.size)}, {optionLabel(lang, 'ice', item.ice)}, {optionLabel(lang, 'sweet', item.sweet)}
               </Text>
               <View style={styles.qty}>
                 <TouchableOpacity
@@ -160,20 +166,20 @@ export default function CartScreen() {
         <TextInput
           style={styles.voucherInput}
           testID="voucher-input"
-          placeholder="Voucher code (e.g. WELCOME50)"
+          placeholder={t('cart.voucherPlaceholder')}
           value={voucherCode}
           onChangeText={setVoucherCode}
           autoCapitalize="characters"
         />
         <TouchableOpacity style={styles.applyButton} onPress={applyVoucher}>
-          <Text style={styles.applyButtonText}>Apply</Text>
+          <Text style={styles.applyButtonText}>{t('cart.apply')}</Text>
         </TouchableOpacity>
       </View>
       {voucherMsg ? (
         <Text style={[styles.hint, voucher && styles.hintOk]}>{voucherMsg}</Text>
       ) : null}
 
-      <Text style={styles.label}>Payment method</Text>
+      <Text style={styles.label}>{t('cart.paymentMethod')}</Text>
       <View style={styles.options}>
         {["Touch 'n Go", 'Card', 'Cash'].map((method) => (
           <TouchableOpacity
@@ -182,7 +188,7 @@ export default function CartScreen() {
             onPress={() => setPayment(method)}
           >
             <Text style={[styles.optText, payment === method && styles.optTextSelected]}>
-              {method}
+              {paymentLabel(lang, method)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -190,22 +196,22 @@ export default function CartScreen() {
 
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
-          <Text>Subtotal</Text>
+          <Text>{t('cart.subtotal')}</Text>
           <Text>{money(subtotal)}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text>Total discount{voucher ? ` (${voucher.code})` : ''}</Text>
+          <Text>{t('cart.totalDiscount')}{voucher ? ` (${voucher.code})` : ''}</Text>
           <Text style={styles.discount}>- {money(discount)}</Text>
         </View>
         <View style={[styles.summaryRow, styles.summaryTotal]}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{t('cart.total')}</Text>
           <Text style={styles.totalLabel}>{money(total)}</Text>
         </View>
       </View>
 
       {!canOrder ? (
         <Text style={styles.comingSoonNote}>
-          No stores in Singapore yet — switch back to Malaysia in the Me tab to order.
+          {t('cart.noStores')}
         </Text>
       ) : null}
 
@@ -217,7 +223,7 @@ export default function CartScreen() {
         {placing ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.primaryText}>Place Order · {money(total)}</Text>
+          <Text style={styles.primaryText}>{t('cart.placeOrder')} · {money(total)}</Text>
         )}
       </TouchableOpacity>
       </ScrollView>

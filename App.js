@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS } from './src/theme';
 import { CartProvider, useCart } from './src/cart';
 import { MarketProvider } from './src/market';
+import { LanguageProvider, useLanguage } from './src/i18n';
 import MenuScreen from './src/screens/MenuScreen';
 import CustomiseScreen from './src/screens/CustomiseScreen';
 import CartScreen from './src/screens/CartScreen';
@@ -143,73 +144,89 @@ function TabIcon({ name, outlineName, focused }) {
   );
 }
 
+// The tab navigator and the floating gift, inside the providers.
+// AppTabs is a separate component because App itself mounts the
+// LanguageProvider — the tab labels come from useLanguage, so they can
+// only be read below the provider.
+function AppTabs() {
+  const { t } = useLanguage();
+  return (
+    <View style={styles.appRoot}>
+      <NavigationContainer ref={navigationRef}>
+        <Tab.Navigator
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: COLORS.navy,
+            tabBarInactiveTintColor: COLORS.muted,
+            tabBarStyle: {
+              backgroundColor: COLORS.cream2,
+              borderTopColor: COLORS.line,
+            },
+          }}
+        >
+        <Tab.Screen
+          name="Home"
+          component={HomeStackScreens}
+          options={{
+            tabBarTestID: 'tab-home',
+            tabBarLabel: t('tabs.home'),
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="home" outlineName="home-outline" focused={focused} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Order"
+          component={OrderStackScreens}
+          options={{
+            tabBarTestID: 'tab-order',
+            tabBarLabel: () => null,
+            tabBarIcon: ({ focused }) => <CupIcon focused={focused} />,
+          }}
+        />
+        <Tab.Screen
+          name="Orders"
+          component={OrdersStackScreens}
+          options={{
+            tabBarTestID: 'tab-orders',
+            tabBarLabel: t('tabs.orders'),
+            tabBarIcon: ({ focused }) => (
+              <TabIcon
+                name="clipboard"
+                outlineName="clipboard-outline"
+                focused={focused}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Me"
+          component={MeScreen}
+          options={{
+            tabBarTestID: 'tab-me',
+            tabBarLabel: t('tabs.me'),
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="person" outlineName="person-outline" focused={focused} />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+      </NavigationContainer>
+      <FloatingGift onPress={() => navigationRef.navigate('Me')} />
+    </View>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <MarketProvider>
-        <CartProvider>
-          <View style={styles.appRoot}>
-            <NavigationContainer ref={navigationRef}>
-              <Tab.Navigator
-                screenOptions={{
-                  headerShown: false,
-                  tabBarActiveTintColor: COLORS.navy,
-                  tabBarInactiveTintColor: COLORS.muted,
-                  tabBarStyle: {
-                    backgroundColor: COLORS.cream2,
-                    borderTopColor: COLORS.line,
-                  },
-                }}
-              >
-              <Tab.Screen
-                name="Home"
-                component={HomeStackScreens}
-                options={{
-                  tabBarTestID: 'tab-home',
-                  tabBarIcon: ({ focused }) => (
-                    <TabIcon name="home" outlineName="home-outline" focused={focused} />
-                  ),
-                }}
-              />
-              <Tab.Screen
-                name="Order"
-                component={OrderStackScreens}
-                options={{
-                  tabBarTestID: 'tab-order',
-                  tabBarLabel: () => null,
-                  tabBarIcon: ({ focused }) => <CupIcon focused={focused} />,
-                }}
-              />
-              <Tab.Screen
-                name="Orders"
-                component={OrdersStackScreens}
-                options={{
-                  tabBarTestID: 'tab-orders',
-                  tabBarIcon: ({ focused }) => (
-                    <TabIcon
-                      name="clipboard"
-                      outlineName="clipboard-outline"
-                      focused={focused}
-                    />
-                  ),
-                }}
-              />
-              <Tab.Screen
-                name="Me"
-                component={MeScreen}
-                options={{
-                  tabBarTestID: 'tab-me',
-                  tabBarIcon: ({ focused }) => (
-                    <TabIcon name="person" outlineName="person-outline" focused={focused} />
-                  ),
-                }}
-              />
-            </Tab.Navigator>
-            </NavigationContainer>
-            <FloatingGift onPress={() => navigationRef.navigate('Me')} />
-          </View>
-        </CartProvider>
-      </MarketProvider>
+      <LanguageProvider>
+        <MarketProvider>
+          <CartProvider>
+            <AppTabs />
+          </CartProvider>
+        </MarketProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

@@ -10,7 +10,9 @@
 
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DRINKS, MARKETS } from '../data';
+import { LanguageProvider, LANGUAGE_STORAGE_KEY } from '../i18n';
 
 const mockNavigate = jest.fn();
 const mockSetStore = jest.fn();
@@ -53,7 +55,7 @@ import MenuScreen from '../screens/MenuScreen';
 // screen between local mode and a fake configured client.
 const mockSupabase = jest.requireMock('../supabase');
 
-beforeEach(() => {
+beforeEach(async () => {
   mockNavigate.mockClear();
   mockSetStore.mockClear();
   mockSetMarket.mockClear();
@@ -62,6 +64,9 @@ beforeEach(() => {
   mockMarket = MARKETS[0];
   mockSupabase.isSupabaseConfigured = false;
   mockSupabase.supabase = null;
+  // The language provider reads the saved language on mount, so a
+  // choice saved by an earlier test must not leak into the next one.
+  await AsyncStorage.clear();
 });
 
 describe('MenuScreen', () => {
@@ -186,6 +191,25 @@ describe('MenuScreen', () => {
     fireEvent.press(screen.getByText('Browse Malaysia stores'));
     expect(mockSetMarket).toHaveBeenCalledTimes(1);
     expect(mockSetMarket).toHaveBeenCalledWith('MY');
+  });
+});
+
+// The menu in another language: with Malay saved on the device, the
+// drink names, the search box and the category chips show in Malay.
+// The screen is rendered inside the real LanguageProvider, so the
+// language is the real one, not a fake.
+describe('MenuScreen in Malay', () => {
+  test('a saved Malay choice shows the menu in Malay', async () => {
+    await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, 'ms');
+    render(
+      <LanguageProvider>
+        <MenuScreen />
+      </LanguageProvider>
+    );
+    expect(await screen.findByText('Teh Tulen Matcha Melati')).toBeOnTheScreen();
+    expect(screen.getByText('Teh Hijau Mangga')).toBeOnTheScreen();
+    expect(screen.getByPlaceholderText('Cari minuman…')).toBeOnTheScreen();
+    expect(screen.getByText('Semua')).toBeOnTheScreen();
   });
 });
 

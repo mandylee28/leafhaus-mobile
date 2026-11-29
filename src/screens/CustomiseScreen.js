@@ -7,8 +7,12 @@ import { COLORS } from '../theme';
 import Header from '../Header';
 import { money } from '../data';
 import { useCart } from '../cart';
+import { optionLabel, useLanguage } from '../i18n';
 
-function OptionGroup({ label, options, value, onPick }) {
+function OptionGroup({ label, kind, options, value, onPick }) {
+  // The options are stored in English (the cart and the order history
+  // keep the English value); only the label on screen is translated.
+  const { lang } = useLanguage();
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
@@ -19,7 +23,7 @@ function OptionGroup({ label, options, value, onPick }) {
             style={[styles.opt, value === opt && styles.optSelected]}
             onPress={() => onPick(opt)}
           >
-            <Text style={[styles.optText, value === opt && styles.optTextSelected]}>{opt}</Text>
+            <Text style={[styles.optText, value === opt && styles.optTextSelected]}>{optionLabel(lang, kind, opt)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -32,6 +36,7 @@ export default function CustomiseScreen() {
   const route = useRoute();
   const { drink } = route.params;
   const { addItem } = useCart();
+  const { t } = useLanguage();
 
   const [size, setSize] = useState('Regular');
   const [ice, setIce] = useState('Normal Ice');
@@ -47,7 +52,7 @@ export default function CustomiseScreen() {
 
   return (
     <View style={styles.container}>
-      <Header title="Customise Drink" />
+      <Header title={t('customise.title')} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       <View style={[styles.photo, { backgroundColor: drink.bg }]}>
         {drink.image ? (
@@ -65,27 +70,30 @@ export default function CustomiseScreen() {
       <Text style={styles.desc}>{drink.desc}</Text>
 
       <OptionGroup
-        label="Size"
+        label={t('customise.size')}
+        kind="size"
         options={['Regular', 'Large']}
         value={size}
         onPick={setSize}
       />
-      {size === 'Large' && <Text style={styles.note}>Large is +RM 2.00</Text>}
+      {size === 'Large' && <Text style={styles.note}>{t('customise.largeNote')}</Text>}
       <OptionGroup
-        label="Ice"
+        label={t('customise.ice')}
+        kind="ice"
         options={['Normal Ice', 'Less Ice', 'No Ice']}
         value={ice}
         onPick={setIce}
       />
       <OptionGroup
-        label="Sweetness"
+        label={t('customise.sweetness')}
+        kind="sweet"
         options={['Normal Sweet', 'Less Sweet', 'No Sugar']}
         value={sweet}
         onPick={setSweet}
       />
 
       <View style={styles.qtyRow}>
-        <Text style={styles.label}>Quantity</Text>
+        <Text style={styles.label}>{t('customise.quantity')}</Text>
         <View style={styles.qty}>
           <TouchableOpacity
             style={styles.qtyBtn}
@@ -102,7 +110,7 @@ export default function CustomiseScreen() {
 
       <TouchableOpacity style={styles.addButton} onPress={addToCart}>
         <Text style={styles.addButtonText}>
-          Add to Cart · {money(unitPrice * qty)}
+          {t('customise.addToCart')} · {money(unitPrice * qty)}
         </Text>
       </TouchableOpacity>
       </ScrollView>

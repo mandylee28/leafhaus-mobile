@@ -14,9 +14,11 @@ import { COLORS } from '../theme';
 import Header from '../Header';
 import { STATUS_STEPS, formatTime, money } from '../data';
 import { fetchOrders } from '../orders';
+import { paymentLabel, useLanguage } from '../i18n';
 
 export default function OrdersScreen() {
   const navigation = useNavigation();
+  const { t, lang } = useLanguage();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,7 +39,7 @@ export default function OrdersScreen() {
   if (loading) {
     return (
       <View style={styles.wrap}>
-        <Header title="My Orders" />
+        <Header title={t('orders.title')} />
         <View style={styles.center}>
           <ActivityIndicator color={COLORS.navy} />
         </View>
@@ -47,26 +49,26 @@ export default function OrdersScreen() {
 
   return (
     <View style={styles.wrap}>
-      <Header title="My Orders" />
+      <Header title={t('orders.title')} />
       <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
       data={orders}
       keyExtractor={(o) => o.id}
-      ListEmptyComponent={<Text style={styles.empty}>No orders yet.</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>{t('orders.empty')}</Text>}
       renderItem={({ item }) => (
         <TouchableOpacity
           style={styles.card}
           onPress={() => navigation.navigate('Order', { orderId: item.id })}
         >
           <Text style={styles.title}>
-            {item.pickupNumber} — {STATUS_STEPS[item.status]}
+            {item.pickupNumber} — {t('status.' + STATUS_STEPS[item.status])}
           </Text>
           <Text style={styles.sub}>
             {item.store} · {formatTime(item.time)}
           </Text>
           <Text style={styles.sub}>
-            {item.items.length} item(s) · {money(item.total)} · {item.payment}
+            {t('orders.items', { count: item.items.length })} · {money(item.total)} · {paymentLabel(lang, item.payment)}
           </Text>
         </TouchableOpacity>
       )}

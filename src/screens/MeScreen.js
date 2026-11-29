@@ -18,13 +18,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../theme';
 import { MARKETS, VOUCHERS } from '../data';
+import { LANGUAGES } from '../translations';
 import { useMarket } from '../market';
 import { fetchOrders } from '../orders';
+import { languageLabel, useLanguage } from '../i18n';
 
 export default function MeScreen() {
   const { market, setMarket } = useMarket();
+  const { t, lang, setLang } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [picked, setPicked] = useState(market.id);
+  const [langSheetOpen, setLangSheetOpen] = useState(false);
+  const [pickedLang, setPickedLang] = useState(lang);
   const [benefitsOpen, setBenefitsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [leaves, setLeaves] = useState(0);
@@ -52,6 +57,16 @@ export default function MeScreen() {
     setSheetOpen(false);
   }
 
+  function openLangSheet() {
+    setPickedLang(lang);
+    setLangSheetOpen(true);
+  }
+
+  function submitLang() {
+    setLang(pickedLang);
+    setLangSheetOpen(false);
+  }
+
   const voucherList = Object.entries(VOUCHERS).map(([code, rate]) => ({
     code,
     percent: Math.round(rate * 100),
@@ -70,7 +85,7 @@ export default function MeScreen() {
             <Text style={styles.avatarText}>L</Text>
           </View>
           <View style={styles.profileText}>
-            <Text style={styles.name}>Guest</Text>
+            <Text style={styles.name}>{t('me.guest')}</Text>
             <Text style={styles.sub}>Leafhaus Friend</Text>
           </View>
           <TouchableOpacity
@@ -79,56 +94,63 @@ export default function MeScreen() {
             testID="market-button"
           >
             <Text style={styles.marketFlag}>{market.flag}</Text>
-            <Text style={styles.marketName}>{market.name}</Text>
+            <Text style={styles.marketName}>{t('market.' + market.id)}</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Leafhaus Friend</Text>
-          <Text style={styles.cardLeaves}>{leaves} Tea Leaves</Text>
+          <Text style={styles.cardLeaves}>{leaves} {t('me.teaLeaves')}</Text>
           <Text style={styles.cardSub}>
             {ordersCount === 0
-              ? 'Place your first order to earn Tea Leaves.'
-              : `${ordersCount} order${ordersCount === 1 ? '' : 's'} so far · 15 leaves per order.`}
+              ? t('me.firstOrder')
+              : t('me.ordersSoFar', { count: ordersCount, plural: ordersCount === 1 ? '' : 's' })}
           </Text>
           <TouchableOpacity
             onPress={() => setBenefitsOpen((v) => !v)}
             testID="benefits-toggle"
           >
-            <Text style={styles.cardLink}>My Benefits ›</Text>
+            <Text style={styles.cardLink}>{t('me.benefits')}</Text>
           </TouchableOpacity>
           {benefitsOpen ? (
             <View style={styles.voucherList}>
               {voucherList.map((v) => (
                 <View key={v.code} style={styles.voucherRow}>
                   <Text style={styles.voucherCode}>{v.code}</Text>
-                  <Text style={styles.voucherOff}>{v.percent}% off</Text>
+                  <Text style={styles.voucherOff}>{t('me.percentOff', { percent: v.percent })}</Text>
                 </View>
               ))}
             </View>
           ) : null}
         </View>
 
-        <Text style={styles.sectionTitle}>MY ACCOUNT</Text>
+        <Text style={styles.sectionTitle}>{t('me.myAccount')}</Text>
         <View style={styles.accountRow}>
           <View style={styles.accountCell}>
             <Text style={styles.accountValue}>0.00</Text>
-            <Text style={styles.accountLabel}>WALLET (RM)</Text>
+            <Text style={styles.accountLabel}>{t('me.wallet')}</Text>
           </View>
           <View style={styles.accountCell}>
             <Text style={styles.accountValue}>{leaves}</Text>
-            <Text style={styles.accountLabel}>TEA LEAVES</Text>
+            <Text style={styles.accountLabel}>{t('me.teaLeavesLabel')}</Text>
           </View>
           <View style={styles.accountCell}>
             <Text style={styles.accountValue}>{voucherList.length}</Text>
-            <Text style={styles.accountLabel}>VOUCHERS</Text>
+            <Text style={styles.accountLabel}>{t('me.vouchers')}</Text>
           </View>
         </View>
 
         <TouchableOpacity style={styles.row} onPress={openSheet} testID="market-row">
-          <Text style={styles.rowLabel}>Market</Text>
+          <Text style={styles.rowLabel}>{t('me.market')}</Text>
           <Text style={styles.rowValue}>
-            {market.flag} {market.name} ›
+            {market.flag} {t('market.' + market.id)} ›
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.row} onPress={openLangSheet} testID="language-row">
+          <Text style={styles.rowLabel}>{t('me.language')}</Text>
+          <Text style={styles.rowValue}>
+            {languageLabel(lang)} ›
           </Text>
         </TouchableOpacity>
 
@@ -137,13 +159,12 @@ export default function MeScreen() {
           onPress={() => setHelpOpen((v) => !v)}
           testID="help-row"
         >
-          <Text style={styles.rowLabel}>Help Centre</Text>
+          <Text style={styles.rowLabel}>{t('me.helpCentre')}</Text>
           <Text style={styles.rowValue}>›</Text>
         </TouchableOpacity>
         {helpOpen ? (
           <Text style={styles.helpText}>
-            Your pickup number and order time are on the Orders tab. Vouchers
-            are applied in the cart before you place an order.
+            {t('me.helpText')}
           </Text>
         ) : null}
       </ScrollView>
@@ -159,7 +180,7 @@ export default function MeScreen() {
         <View style={styles.sheetOverlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Select Market</Text>
+              <Text style={styles.sheetTitle}>{t('me.selectMarket')}</Text>
               <TouchableOpacity
                 onPress={() => setSheetOpen(false)}
                 testID="sheet-close"
@@ -175,9 +196,9 @@ export default function MeScreen() {
                 testID={`market-${m.id}`}
               >
                 <Text style={styles.marketFlag}>{m.flag}</Text>
-                <Text style={styles.marketRowName}>{m.name}</Text>
+                <Text style={styles.marketRowName}>{t('market.' + m.id)}</Text>
                 {m.comingSoon ? (
-                  <Text style={styles.comingSoon}>Coming soon</Text>
+                  <Text style={styles.comingSoon}>{t('me.comingSoon')}</Text>
                 ) : null}
                 <View
                   style={[styles.radio, picked === m.id && styles.radioSelected]}
@@ -193,7 +214,53 @@ export default function MeScreen() {
               onPress={submitMarket}
               testID="market-submit"
             >
-              <Text style={styles.submitText}>SUBMIT</Text>
+              <Text style={styles.submitText}>{t('me.submit')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={langSheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setLangSheetOpen(false)}
+        testID="language-sheet"
+      >
+        <View style={styles.sheetOverlay}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>{t('me.selectLanguage')}</Text>
+              <TouchableOpacity
+                onPress={() => setLangSheetOpen(false)}
+                testID="language-sheet-close"
+              >
+                <Text style={styles.sheetClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            {LANGUAGES.map((l) => (
+              <TouchableOpacity
+                key={l.code}
+                style={styles.marketRow}
+                onPress={() => setPickedLang(l.code)}
+                testID={`language-${l.code}`}
+              >
+                <Text style={styles.marketRowName}>{l.label}</Text>
+                <View
+                  style={[styles.radio, pickedLang === l.code && styles.radioSelected]}
+                >
+                  {pickedLang === l.code ? (
+                    <Text style={styles.radioCheck}>✓</Text>
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.submit}
+              onPress={submitLang}
+              testID="language-submit"
+            >
+              <Text style={styles.submitText}>{t('me.submit')}</Text>
             </TouchableOpacity>
           </View>
         </View>
