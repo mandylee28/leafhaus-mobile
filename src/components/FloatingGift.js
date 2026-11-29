@@ -10,6 +10,10 @@
 // React Native's built-in Animated API; no new package. One shared
 // `open` value (0..1) drives the lid and the confetti together, so
 // the burst always lines up with the lid lifting.
+//
+// The ribbon and bow are red, not gold: the bow sits against the
+// gold button behind it, so a gold ribbon disappeared into the
+// background. Red is the theme's own red (#b05545).
 
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -211,7 +215,7 @@ const styles = StyleSheet.create({
     top: 0,
     width: 4,
     height: 20,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.red,
   },
   giftLid: {
     position: 'absolute',
@@ -235,7 +239,7 @@ const styles = StyleSheet.create({
     top: 6,
     width: 4,
     height: 8,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.red,
   },
   giftBowLeft: {
     position: 'absolute',
@@ -244,7 +248,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.red,
   },
   giftBowRight: {
     position: 'absolute',
@@ -253,6 +257,6 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.red,
   },
 });
