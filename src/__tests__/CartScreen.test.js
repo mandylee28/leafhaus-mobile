@@ -319,11 +319,11 @@ describe('CartScreen', () => {
     });
   });
 
-  // Singapore has no stores yet: the note is shown and Place Order is
-  // disabled, so no order can be placed for Singapore.
-  test('Singapore shows a note and disables Place Order', () => {
+  // A market with no stores yet shows the note and disables Place
+  // Order, so no order can be placed for it.
+  test('a market with no stores shows a note and disables Place Order', () => {
     mockCart = [...oneItem];
-    mockMarket = MARKETS[1];
+    mockMarket = { ...MARKETS[1], stores: [] };
     const { UNSAFE_getAllByType } = render(<CartScreen />);
     expect(
       screen.getByText(/No stores in Singapore yet/)
@@ -332,5 +332,41 @@ describe('CartScreen', () => {
       (el) => el.props.disabled === true
     );
     expect(placeButton).toBeTruthy();
+  });
+
+  // A Singapore line prices in SGD: one Regular Jasmine Matcha Pure Tea
+  // is S$ 4.90, and placing the order saves it at the JEM store with
+  // the SGD totals.
+  test('a Singapore cart prices in SGD and orders from JEM', async () => {
+    mockCart = [
+      { drinkId: 1, size: 'Regular', ice: 'Normal Ice', sweet: 'Less Sweet', qty: 1, marketId: 'SG' },
+    ];
+    mockMarket = MARKETS[1];
+    mockStore = 'Leafhaus SG JEM';
+    render(<CartScreen />);
+    expect(screen.getAllByText('S$ 4.90')).toHaveLength(3); // line, subtotal, total
+    expect(screen.getByText('Place Order · S$ 4.90')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Place Order · S$ 4.90'));
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('Order', { orderId: 'ORD-1' });
+    });
+    expect(mockSaveOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        store: 'Leafhaus SG JEM',
+        items: [
+          {
+            name: 'Jasmine Matcha Pure Tea',
+            size: 'Regular',
+            ice: 'Normal Ice',
+            sweet: 'Less Sweet',
+            qty: 1,
+            unitPrice: 4.9,
+          },
+        ],
+        subtotal: 4.9,
+        discount: 0,
+        total: 4.9,
+      })
+    );
   });
 });

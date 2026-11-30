@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
-import { DRINKS } from '../data';
+import { DRINKS, MARKETS } from '../data';
 
 // The drink being customised: Jasmine Matcha Pure Tea, RM 11.90.
 const matcha = DRINKS.find((d) => d.id === 1);
@@ -20,6 +20,9 @@ const mockAddItem = jest.fn();
 // photo) instead of picking a built-in drink by id.
 let mockDrink = null;
 let mockDrinkId = 1;
+
+// The market for the current test: Malaysia unless a test switches it.
+let mockMarket = MARKETS[0];
 
 // Fake navigation: the screen only needs navigate(), and the route params
 // carrying the drink. (The drink is loaded with require() inside the
@@ -40,6 +43,11 @@ jest.mock('../cart', () => ({
   useCart: () => ({ addItem: mockAddItem }),
 }));
 
+// Fake market: the screen reads the market for its currency.
+jest.mock('../market', () => ({
+  useMarket: () => ({ market: mockMarket }),
+}));
+
 import CustomiseScreen from '../screens/CustomiseScreen';
 
 beforeEach(() => {
@@ -47,6 +55,7 @@ beforeEach(() => {
   mockAddItem.mockClear();
   mockDrink = null;
   mockDrinkId = 1;
+  mockMarket = MARKETS[0];
 });
 
 describe('CustomiseScreen', () => {
@@ -119,6 +128,7 @@ describe('CustomiseScreen', () => {
       ice: 'Normal Ice',
       sweet: 'Less Sweet',
       qty: 1,
+      marketId: 'MY',
     });
     expect(mockNavigate).toHaveBeenCalledWith('Cart');
   });
@@ -159,6 +169,37 @@ describe('CustomiseScreen', () => {
       ice: 'Normal Ice',
       sweet: 'Normal Sweet',
       qty: 1,
+      marketId: 'MY',
     });
+  });
+
+  // In Singapore the prices show in S$, and the cart line carries the
+  // market so the cart prices it in SGD too. The Menu hands over the
+  // drink already priced for the market, so the test does the same.
+  test('in Singapore the prices show in S$ and the line carries the market', () => {
+    mockMarket = MARKETS[1];
+    mockDrink = { ...matcha, price: 4.9 };
+    render(<CustomiseScreen />);
+    expect(screen.getByText('S$ 4.90')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Add to Cart · S$ 4.90'));
+    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    expect(mockAddItem).toHaveBeenCalledWith({
+      drinkId: matcha.id,
+      size: 'Regular',
+      ice: 'Normal Ice',
+      sweet: 'Less Sweet',
+      qty: 1,
+      marketId: 'SG',
+    });
+  });
+
+  // In Singapore the Large note shows S$ too, not RM.
+  test('in Singapore the Large note shows +S$ 2.00', () => {
+    mockMarket = MARKETS[1];
+    mockDrink = { ...matcha, price: 4.9 };
+    render(<CustomiseScreen />);
+    fireEvent.press(screen.getByText('Large'));
+    expect(screen.getByText('S$ 6.90')).toBeOnTheScreen();
+    expect(screen.getByText('Large is +S$ 2.00')).toBeOnTheScreen();
   });
 });

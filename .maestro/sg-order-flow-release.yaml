@@ -1,0 +1,189 @@
+# Leafhaus — Singapore end-to-end order flow, RELEASE build.
+#
+# What it does: launches (Malaysia is the default market), switches to
+# Singapore in the Me tab, customises Jasmine Matcha Pure Tea (Large,
+# No Ice, No Sugar), adds it to the cart, applies voucher TEA20,
+# places the order, and checks the order confirmation screen — including
+# that the order went to the JEM store.
+#
+# RELEASE BUILD ONLY. Run this against a release build installed with:
+#   npx expo run:ios --configuration Release
+# A release build has the JS bundle embedded — no Metro, no dev launcher,
+# no developer-menu welcome modal — so the app opens straight to the
+# menu and this flow needs no deep link and no modal handling.
+#
+# TEXT MATCHING: Maestro matches an element's WHOLE text. A drink card
+# is one accessibility element whose text is the concatenation of its
+# children ("Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine
+# green tea with matcha, S$ 4.90"), so a plain drink name never matches
+# anything. This flow therefore uses regex patterns (.*name.*) for text
+# checks and taps, and the full card string for the initial wait.
+# Photo testIDs (drink-photo-N) are NOT exposed to iOS accessibility,
+# so tapping a drink uses the drink name regex instead. Button and input
+# testIDs (voucher-input, order-details-toggle, market-SG) are kept —
+# pressables and inputs ARE exposed.
+#
+# MARKET SWITCH: launchApp with clearState reinstalls the app, which
+# wipes the saved market, so the app always starts in Malaysia. The
+# switch goes through the Me tab's market sheet (market-button opens
+# it, market-SG picks Singapore, market-submit applies it). The sheet
+# is a Modal — if a testID tap ever fails to land on it, tap the row
+# text ("Singapore") and the submit text ("Submit") instead.
+#
+# WARNING — this places a REAL order in the live Supabase database
+# (one row in orders + one row in order_items), at the Singapore JEM
+# store. After the run, delete the test order in the Supabase
+# dashboard: Table Editor > orders, delete the row with the pickup
+# number shown on the confirmation screen, and its matching row in
+# order_items. The next order placed will reuse the same pickup number.
+#
+# Prices in this flow (from src/data.js and src/pricing.js, verified
+# against the app):
+#   Jasmine Matcha Pure Tea Large, Singapore = S$ 4.90 + S$ 2.00 = S$ 6.90
+#   TEA20 = 20% off -> discount S$ 1.38, total S$ 5.52
+#   15 Tea Leaves per order.
+#
+# NOTE — the Large note is NOT asserted here. The Customise screen's
+# "Large is +RM 2.00" note is hardcoded with RM in every language
+# (src/translations.js), so in Singapore it still says RM even though
+# the price is S$ 6.90. The flow checks the S$ total on the Add to Cart
+# button instead, which is correct. Fixing the note to use the
+# market's currency is a separate app change, not part of this flow.
+appId: com.leafhaus.app
+name: Singapore order flow (release) — Jasmine Matcha Pure Tea, Large, TEA20, JEM
+---
+# Release build: launchApp opens the app straight to the menu, in
+# Malaysia (clearState reinstalls, which wipes the saved market and
+# guarantees an empty cart).
+- launchApp:
+    clearState: true
+
+# Menu loads in Malaysia first. Wait for the full first-card string
+# (the card's whole accessibility text, verified in the probe run's
+# hierarchy dump).
+- extendedWaitUntil:
+    visible: "Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine green tea with matcha, RM 11.90"
+    timeout: 60000
+
+# Switch to Singapore in the Me tab.
+- tapOn:
+    id: "tab-me"
+- assertVisible:
+    text: "Guest"
+- tapOn:
+    id: "market-button"
+- assertVisible:
+    text: ".*Select Market.*"
+- tapOn:
+    id: "market-SG"
+- tapOn:
+    id: "market-submit"
+
+# Back on Me, the market row now shows Singapore.
+- assertVisible:
+    text: ".*Singapore.*"
+
+# Back to the menu, now in Singapore.
+- tapOn:
+    id: "tab-home"
+
+# Menu loads in Singapore. Wait for the full first-card string with
+# the SGD price.
+- extendedWaitUntil:
+    visible: "Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine green tea with matcha, S$ 4.90"
+    timeout: 60000
+
+# Singapore menu: JEM is the store chip, prices are in S$.
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"
+- assertVisible:
+    text: "JEM"
+- assertVisible:
+    text: ".*S\\$ 4\\.90.*"
+- takeScreenshot: menu-sg
+
+# Open the drink by its name regex: the card name text also exists as
+# the photo's accessibility label, so the regex matches the card.
+- tapOn:
+    text: ".*Jasmine Matcha Pure Tea.*"
+
+# Customise. Defaults for this drink are Regular / Normal Ice / Less Sweet.
+- assertVisible:
+    text: ".*Customise Drink.*"
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"
+- takeScreenshot: customise-sg
+- tapOn:
+    text: "Large"
+- tapOn:
+    text: "No Ice"
+- tapOn:
+    text: "No Sugar"
+- assertVisible:
+    text: ".*Add to Cart · S\\$ 6\\.90.*"
+- tapOn:
+    text: "Add to Cart · S\\$ 6\\.90"
+
+# Cart — the app navigates here automatically after adding to cart.
+- assertVisible:
+    text: ".*Your Cart.*"
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"
+- assertVisible:
+    text: ".*Large, No Ice, No Sugar.*"
+- assertVisible:
+    text: ".*S\\$ 6\\.90.*"
+- takeScreenshot: cart-sg
+
+# Voucher TEA20 (20% off): subtotal S$ 6.90, discount S$ 1.38, total S$ 5.52.
+- tapOn:
+    id: "voucher-input"
+- inputText: "TEA20"
+- tapOn:
+    text: "Apply"
+- assertVisible:
+    text: ".*Voucher applied: 20% off\\..*"
+- assertVisible:
+    text: ".*Total discount \\(TEA20\\).*"
+- assertVisible:
+    text: ".*Place Order · S\\$ 5\\.52.*"
+
+# Place the order — this writes the REAL order to Supabase (see warning above).
+# The keyboard is still up from the voucher input and covers the Place Order
+# button at the bottom of the cart: Maestro finds the button in the
+# hierarchy and taps its coordinates, but the tap lands on the keyboard
+# and nothing happens (failed in the Malaysia order flow on 26 Nov 2026:
+# "Order Details" assert after the tap, cart still showing with the
+# keyboard open). Dismiss it first.
+# NOTE: assertVisible above cannot catch this — the button is "visible"
+# in the hierarchy even while covered by the keyboard.
+- hideKeyboard
+- tapOn:
+    text: "Place Order · S\\$ 5\\.52"
+
+# Order confirmation screen.
+- assertVisible:
+    text: ".*Order Details.*"
+- assertVisible:
+    text: ".*ORDER ORDERED.*"
+- assertVisible:
+    text: ".*Pickup Number.*"
+- assertVisible:
+    text: "T0[0-9]{3}"
+- assertVisible:
+    text: ".*15 Tea Leaves Earned!.*"
+- assertVisible:
+    text: ".*TEA20.*"
+- takeScreenshot: order-confirmation-sg
+
+# Open the folded details and check them — including that the order
+# went to the Singapore JEM store, in S$.
+- tapOn:
+    id: "order-details-toggle"
+- assertVisible:
+    text: ".*Order Time.*"
+- assertVisible:
+    text: ".*Order Number.*"
+- assertVisible:
+    text: ".*Leafhaus SG JEM.*"
+- takeScreenshot: order-details-open-sg

@@ -1,8 +1,8 @@
 // Leafhaus — Menu screen: store picker, search, category chips, drink menu.
 //
 // Stores follow the market (Malaysia or Singapore) from the market
-// provider. Only Malaysia has stores so far — Singapore shows a
-// coming-soon card instead of the menu.
+// provider. A market with no stores yet shows a coming-soon card
+// instead of the menu.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -17,7 +17,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../theme';
-import { CATEGORIES, DRINKS, STORES, VOUCHERS, localizeDrink, money } from '../data';
+import { CATEGORIES, DRINKS, SG_STORES, STORES, VOUCHERS, localizeDrink, money, priceForMarket } from '../data';
 import { isSupabaseConfigured, supabase } from '../supabase';
 import { useCart } from '../cart';
 import { useMarket } from '../market';
@@ -28,7 +28,7 @@ export default function MenuScreen() {
   const { store, setStore } = useCart();
   const { market, setMarket } = useMarket();
   const { t, lang } = useLanguage();
-  const [stores, setStores] = useState(STORES);
+  const [stores, setStores] = useState([...STORES, ...SG_STORES]);
   const [drinks, setDrinks] = useState(DRINKS);
   const [vouchers, setVouchers] = useState(VOUCHERS);
   const [query, setQuery] = useState('');
@@ -36,11 +36,22 @@ export default function MenuScreen() {
   // null = still checking, false = local mode, true = connected.
   const [dbConnected, setDbConnected] = useState(null);
 
-  // Only Malaysia has stores so far; Singapore shows a coming-soon card.
-  const marketStores = market.id === 'MY' ? stores : [];
+  // The stores for the current market, matched by the "Leafhaus MY/SG "
+  // name prefix — the same drink list serves both markets.
+  const marketPrefix = 'Leafhaus ' + market.id + ' ';
+  const marketStores = stores.filter((s) => s.startsWith(marketPrefix));
   const activeStore = marketStores.includes(store)
     ? store
     : marketStores[0];
+
+  // Keep the picked store in the current market: switching markets (or
+  // the stores loading) moves the pick to that market's first store, so
+  // an order never goes to a store in the other market.
+  useEffect(() => {
+    if (marketStores.length > 0 && !marketStores.includes(store)) {
+      setStore(marketStores[0]);
+    }
+  }, [market.id, stores, store]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -52,7 +63,12 @@ export default function MenuScreen() {
       try {
         const storesRes = await supabase.from('stores').select('name').order('id');
         if (!storesRes.error && storesRes.data && storesRes.data.length > 0) {
-          setStores(storesRes.data.map((s) => s.name));
+          // The union of the built-in stores and the database stores, so
+          // a store shows even before the database has it (Singapore's
+          // JEM, for example, until the migration runs).
+          setStores((prev) => [
+            ...new Set([...prev, ...storesRes.data.map((s) => s.name)]),
+          ]);
         }
         const drinksRes = await supabase.from('drinks').select('*').order('id');
         if (!drinksRes.error && drinksRes.data && drinksRes.data.length > 0) {
@@ -65,6 +81,15 @@ export default function MenuScreen() {
                 id: d.id,
                 name: d.name,
                 price: Number(d.price),
+                // The SGD price comes from the database when the
+                // migration has run; before that, the built-in drink's
+                // price is used.
+                priceSG:
+                  d.price_sgd != null
+                    ? Number(d.price_sgd)
+                    : local
+                      ? local.priceSG
+                      : undefined,
                 category: d.category,
                 desc: d.description || '',
                 color: d.color || '#a97c2f',
@@ -91,12 +116,16 @@ export default function MenuScreen() {
   }, []);
 
   const q = query.trim().toLowerCase();
-  // The menu is shown in the current language: a database drink has no
-  // translations of its own, so localizeDrink matches it back to the
-  // built-in drink by its English name. Search matches the shown
-  // name/desc, and the drink handed to Customise is already localised.
+  // The menu is shown in the current language, at this market's prices:
+  // a database drink has no translations of its own, so localizeDrink
+  // matches it back to the built-in drink by its English name. Search
+  // matches the shown name/desc, and the drink handed to Customise is
+  // already localised and already priced for this market.
   const visible = drinks
-    .map((d) => localizeDrink(d, lang))
+    .map((d) => ({
+      ...localizeDrink(d, lang),
+      price: priceForMarket(d, market.id),
+    }))
     .filter((d) => {
       const inCategory = category === 'All' || d.category === category;
       const inQuery =
@@ -143,7 +172,7 @@ export default function MenuScreen() {
             onPress={() => setStore(s)}
           >
             <Text style={[styles.storeChipText, s === activeStore && styles.storeChipTextSelected]}>
-              {s.replace('Leafhaus MY ', '')}
+              {s.replace(marketPrefix, '')}
             </Text>
           </TouchableOpacity>
         ))}
@@ -192,7 +221,7 @@ export default function MenuScreen() {
               </View>
               <Text style={styles.cardName}>{item.name}</Text>
               <Text style={styles.cardDesc}>{item.desc}</Text>
-              <Text style={styles.cardPrice}>{money(item.price)}</Text>
+              <Text style={styles.cardPrice}>{money(item.price, market.currency)}</Text>
             </TouchableOpacity>
           ))}
         </View>

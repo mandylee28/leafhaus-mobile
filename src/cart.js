@@ -5,17 +5,22 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
-  const [cart, setCart] = useState([]); // { drinkId, size, ice, sweet, qty }
+  const [cart, setCart] = useState([]); // { drinkId, size, ice, sweet, qty, marketId }
   const [store, setStore] = useState(null);
 
   function addItem(item) {
     setCart((prev) => {
+      // A line without a market is a Malaysia line, so it merges with
+      // one; the same drink in Singapore is a separate line — it has a
+      // different price.
+      const marketId = item.marketId || 'MY';
       const i = prev.findIndex(
         (x) =>
           x.drinkId === item.drinkId &&
           x.size === item.size &&
           x.ice === item.ice &&
-          x.sweet === item.sweet
+          x.sweet === item.sweet &&
+          (x.marketId || 'MY') === marketId
       );
       if (i >= 0) {
         const next = [...prev];

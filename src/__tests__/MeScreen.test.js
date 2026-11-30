@@ -7,7 +7,7 @@
 // device storage. Run them with: npm test
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MARKETS } from '../data';
 import { LanguageProvider, LANGUAGE_STORAGE_KEY } from '../i18n';
@@ -22,6 +22,21 @@ let mockMarket = MARKETS[0];
 jest.mock('../market', () => ({
   useMarket: () => ({ market: mockMarket, setMarket: mockSetMarket }),
 }));
+
+// Fake data: the real markets plus a coming-soon one, so the label's
+// branch is covered — no live market is coming soon any more (Singapore
+// opened with JEM). The sheet then has three rows: Malaysia, Singapore
+// and the coming-soon market.
+jest.mock('../data', () => {
+  const actual = jest.requireActual('../data');
+  return {
+    ...actual,
+    MARKETS: [
+      ...actual.MARKETS,
+      { id: 'XX', name: 'Testland', flag: '🏳️', comingSoon: true, stores: [], currency: 'RM' },
+    ],
+  };
+});
 
 // Fake order store: the wrapper reads mockFetchOrders when called, not
 // when the mock is registered (imports are hoisted above it), so
@@ -134,14 +149,29 @@ describe('MeScreen', () => {
     expect(screen.queryByText(/pickup number/)).toBeNull();
   });
 
-  // The market button opens the sheet with Malaysia and Singapore only.
+  // The market button opens the sheet with Malaysia, Singapore and the
+  // coming-soon market.
   test('the market button opens the market sheet', () => {
     render(<MeScreen />);
     fireEvent.press(screen.getByTestId('market-button'));
     expect(screen.getByText('Select Market')).toBeOnTheScreen();
     expect(screen.getByText('Singapore')).toBeOnTheScreen();
+    expect(screen.getByText('Testland')).toBeOnTheScreen();
     expect(screen.getByText('Coming soon')).toBeOnTheScreen();
     expect(screen.getByText('SUBMIT')).toBeOnTheScreen();
+  });
+
+  // Singapore is a live market now: its row carries no coming-soon
+  // label — only the coming-soon market's row has one.
+  test('the Singapore row has no coming-soon label', () => {
+    render(<MeScreen />);
+    fireEvent.press(screen.getByTestId('market-button'));
+    expect(
+      within(screen.getByTestId('market-SG')).queryByText('Coming soon')
+    ).toBeNull();
+    expect(
+      within(screen.getByTestId('market-XX')).getByText('Coming soon')
+    ).toBeOnTheScreen();
   });
 
   // The Market row opens the same sheet.

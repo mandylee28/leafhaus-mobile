@@ -237,6 +237,34 @@ describe('OrderScreen', () => {
     expect(screen.getByText('- RM 0.00')).toBeOnTheScreen();
   });
 
+  // A Singapore order shows S$ prices, from the store it was placed at.
+  test('a Singapore order shows S$ prices', async () => {
+    mockFetchOrder.mockResolvedValue({
+      ...placedOrder,
+      store: 'Leafhaus SG JEM',
+      items: [
+        {
+          name: 'Jasmine Matcha Pure Tea',
+          size: 'Regular',
+          ice: 'Normal Ice',
+          sweet: 'Less Sweet',
+          qty: 1,
+          unitPrice: 4.9,
+        },
+      ],
+      subtotal: 4.9,
+      discount: 0,
+      total: 4.9,
+      voucher: null,
+    });
+    render(<OrderScreen />);
+    await screen.findByText('T0201');
+    expect(screen.getByText('S$ 4.90 × 1')).toBeOnTheScreen();
+    expect(screen.getByText('- S$ 0.00')).toBeOnTheScreen();
+    expect(screen.getAllByText('S$ 4.90')).toHaveLength(2); // subtotal row and payment row
+    expect(screen.queryByText('Voucher applied')).toBeNull();
+  });
+
   // The advance button is disabled for a completed order, so a real press
   // cannot reach the handler — call it directly to cover the guard that
   // stops a completed order from advancing. (The button is found among

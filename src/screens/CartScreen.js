@@ -1,8 +1,8 @@
 // Leafhaus — Cart / Checkout screen: quantity editing, voucher, payment,
 // place order (Supabase, or AsyncStorage when not configured).
 //
-// The store follows the market (Malaysia or Singapore). Singapore has no
-// stores yet, so ordering is disabled there until stores open.
+// The store follows the market (Malaysia or Singapore). A market with no
+// stores yet disables ordering until stores open.
 
 import React, { useState } from 'react';
 import {
@@ -19,7 +19,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
-import { DRINKS, LEAVES_PER_ORDER, localizeDrink, money } from '../data';
+import { DRINKS, LEAVES_PER_ORDER, currencyForMarket, localizeDrink, money } from '../data';
 import { useCart } from '../cart';
 import { useMarket } from '../market';
 import { saveOrder } from '../orders';
@@ -37,16 +37,19 @@ export default function CartScreen() {
   const [payment, setPayment] = useState("Touch 'n Go");
   const [placing, setPlacing] = useState(false);
 
-  // The store follows the market; Singapore has no stores yet.
+  // The store follows the market; a market with no stores cannot order.
   const marketStores = market.stores;
   const canOrder = marketStores.length > 0;
 
   // The maths lives in src/pricing.js so it can be unit-tested directly.
+  // Every line shares a market in practice, so the summary uses the
+  // first line's currency.
   const { subtotal, discount, total } = calcTotals(
     cart,
     DRINKS,
     voucher ? voucher.code : null
   );
+  const currency = currencyForMarket(cart[0]?.marketId);
 
   function applyVoucher() {
     const rate = voucherRate(voucherCode);
@@ -75,7 +78,7 @@ export default function CartScreen() {
             ice: item.ice,
             sweet: item.sweet,
             qty: item.qty,
-            unitPrice: unitPrice(drink, item.size),
+            unitPrice: unitPrice(drink, item.size, item.marketId),
           };
         }),
         subtotal,
@@ -122,7 +125,7 @@ export default function CartScreen() {
         // English name (see placeOrder), so the order history can
         // localise it again later.
         const shown = localizeDrink(drink, lang);
-        const line = unitPrice(drink, item.size) * item.qty;
+        const line = unitPrice(drink, item.size, item.marketId) * item.qty;
         return (
           <View key={i} style={styles.item}>
             <View style={[styles.thumb, { backgroundColor: drink.bg }]}>
@@ -157,7 +160,7 @@ export default function CartScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-            <Text style={styles.lineTotal}>{money(line)}</Text>
+            <Text style={styles.lineTotal}>{money(line, currencyForMarket(item.marketId))}</Text>
           </View>
         );
       })}
@@ -197,15 +200,15 @@ export default function CartScreen() {
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text>{t('cart.subtotal')}</Text>
-          <Text>{money(subtotal)}</Text>
+          <Text>{money(subtotal, currency)}</Text>
         </View>
         <View style={styles.summaryRow}>
           <Text>{t('cart.totalDiscount')}{voucher ? ` (${voucher.code})` : ''}</Text>
-          <Text style={styles.discount}>- {money(discount)}</Text>
+          <Text style={styles.discount}>- {money(discount, currency)}</Text>
         </View>
         <View style={[styles.summaryRow, styles.summaryTotal]}>
           <Text style={styles.totalLabel}>{t('cart.total')}</Text>
-          <Text style={styles.totalLabel}>{money(total)}</Text>
+          <Text style={styles.totalLabel}>{money(total, currency)}</Text>
         </View>
       </View>
 
@@ -223,7 +226,7 @@ export default function CartScreen() {
         {placing ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.primaryText}>{t('cart.placeOrder')} · {money(total)}</Text>
+          <Text style={styles.primaryText}>{t('cart.placeOrder')} · {money(total, currency)}</Text>
         )}
       </TouchableOpacity>
       </ScrollView>

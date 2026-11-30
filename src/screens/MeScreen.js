@@ -3,8 +3,8 @@
 // The account figures come from the app's own data: Tea Leaves are the
 // 15 leaves earned per order (summed from the saved orders), the voucher
 // list is the real voucher table, and the wallet starts at zero — there
-// is no top-up yet. The market sheet offers Malaysia and Singapore only;
-// Singapore has no stores yet, so picking it shows as coming soon.
+// is no top-up yet. The market sheet offers Malaysia and Singapore; a
+// market with no stores yet shows as coming soon.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -67,6 +67,15 @@ export default function MeScreen() {
     setLangSheetOpen(false);
   }
 
+  // A market's display name: the translation when there is one, its own
+  // name when there is not — a raw translation key must never reach the
+  // screen (a market added to the data before its translations land).
+  function marketName(m) {
+    const key = 'market.' + m.id;
+    const text = t(key);
+    return text === key ? m.name : text;
+  }
+
   const voucherList = Object.entries(VOUCHERS).map(([code, rate]) => ({
     code,
     percent: Math.round(rate * 100),
@@ -94,7 +103,7 @@ export default function MeScreen() {
             testID="market-button"
           >
             <Text style={styles.marketFlag}>{market.flag}</Text>
-            <Text style={styles.marketName}>{t('market.' + market.id)}</Text>
+            <Text style={styles.marketName}>{marketName(market)}</Text>
           </TouchableOpacity>
         </View>
 
@@ -143,7 +152,7 @@ export default function MeScreen() {
         <TouchableOpacity style={styles.row} onPress={openSheet} testID="market-row">
           <Text style={styles.rowLabel}>{t('me.market')}</Text>
           <Text style={styles.rowValue}>
-            {market.flag} {t('market.' + market.id)} ›
+            {market.flag} {marketName(market)} ›
           </Text>
         </TouchableOpacity>
 
@@ -196,7 +205,7 @@ export default function MeScreen() {
                 testID={`market-${m.id}`}
               >
                 <Text style={styles.marketFlag}>{m.flag}</Text>
-                <Text style={styles.marketRowName}>{t('market.' + m.id)}</Text>
+                <Text style={styles.marketRowName}>{marketName(m)}</Text>
                 {m.comingSoon ? (
                   <Text style={styles.comingSoon}>{t('me.comingSoon')}</Text>
                 ) : null}

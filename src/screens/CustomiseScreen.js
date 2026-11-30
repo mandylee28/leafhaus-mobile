@@ -7,6 +7,7 @@ import { COLORS } from '../theme';
 import Header from '../Header';
 import { money } from '../data';
 import { useCart } from '../cart';
+import { useMarket } from '../market';
 import { optionLabel, useLanguage } from '../i18n';
 
 function OptionGroup({ label, kind, options, value, onPick }) {
@@ -36,6 +37,7 @@ export default function CustomiseScreen() {
   const route = useRoute();
   const { drink } = route.params;
   const { addItem } = useCart();
+  const { market } = useMarket();
   const { t } = useLanguage();
 
   const [size, setSize] = useState('Regular');
@@ -46,7 +48,9 @@ export default function CustomiseScreen() {
   const unitPrice = drink.price + (size === 'Large' ? 2 : 0);
 
   function addToCart() {
-    addItem({ drinkId: drink.id, size, ice, sweet, qty });
+    // The drink already carries this market's price (the Menu sets it),
+    // and the line carries the market so the cart prices it the same way.
+    addItem({ drinkId: drink.id, size, ice, sweet, qty, marketId: market.id });
     navigation.navigate('Cart');
   }
 
@@ -66,7 +70,7 @@ export default function CustomiseScreen() {
         ) : null}
       </View>
       <Text style={styles.name}>{drink.name}</Text>
-      <Text style={styles.price}>{money(unitPrice)}</Text>
+      <Text style={styles.price}>{money(unitPrice, market.currency)}</Text>
       <Text style={styles.desc}>{drink.desc}</Text>
 
       <OptionGroup
@@ -76,7 +80,7 @@ export default function CustomiseScreen() {
         value={size}
         onPick={setSize}
       />
-      {size === 'Large' && <Text style={styles.note}>{t('customise.largeNote')}</Text>}
+      {size === 'Large' && <Text style={styles.note}>{t('customise.largeNote', { currency: market.currency })}</Text>}
       <OptionGroup
         label={t('customise.ice')}
         kind="ice"
@@ -110,7 +114,7 @@ export default function CustomiseScreen() {
 
       <TouchableOpacity style={styles.addButton} onPress={addToCart}>
         <Text style={styles.addButtonText}>
-          {t('customise.addToCart')} · {money(unitPrice * qty)}
+          {t('customise.addToCart')} · {money(unitPrice * qty, market.currency)}
         </Text>
       </TouchableOpacity>
       </ScrollView>

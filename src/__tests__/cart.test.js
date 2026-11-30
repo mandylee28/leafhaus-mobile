@@ -92,4 +92,38 @@ describe('calcTotals', () => {
     expect(discount).toBe(0);
     expect(total).toBe(11.9);
   });
+
+  // A Singapore line totals in SGD: one Regular Jasmine Matcha Pure Tea
+  // is S$ 4.90, not RM 11.90.
+  test('a Singapore line totals in SGD', () => {
+    const cart = [{ drinkId: 1, size: 'Regular', qty: 1, marketId: 'SG' }];
+    const { subtotal, discount, total } = calcTotals(cart, DRINKS, null);
+    expect(subtotal).toBe(4.9);
+    expect(discount).toBe(0);
+    expect(total).toBe(4.9);
+  });
+
+  // A Large in Singapore is the SGD price plus S$ 2.00: S$ 4.90 + S$ 2.00.
+  test('a Large Singapore drink adds S$ 2.00', () => {
+    const cart = [{ drinkId: 1, size: 'Large', qty: 2, marketId: 'SG' }];
+    const { subtotal, total } = calcTotals(cart, DRINKS, null);
+    expect(subtotal).toBeCloseTo(13.8, 2);
+    expect(total).toBeCloseTo(13.8, 2);
+  });
+
+  // A voucher works the same in Singapore: WELCOME50 halves S$ 4.90.
+  test('WELCOME50 halves a Singapore total', () => {
+    const cart = [{ drinkId: 1, size: 'Regular', qty: 1, marketId: 'SG' }];
+    const { subtotal, discount, total } = calcTotals(cart, DRINKS, 'WELCOME50');
+    expect(subtotal).toBe(4.9);
+    expect(discount).toBeCloseTo(2.45, 2);
+    expect(total).toBeCloseTo(2.45, 2);
+  });
+
+  // A line without a market is a Malaysia line, so it still prices in RM.
+  test('a line without a market totals in RM', () => {
+    const { subtotal, total } = calcTotals(oneRegularMatcha, DRINKS, null);
+    expect(subtotal).toBe(11.9);
+    expect(total).toBe(11.9);
+  });
 });

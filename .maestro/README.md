@@ -98,7 +98,17 @@ xcrun simctl list devices booted
 cd ~/Documents/Projects/leafhaus-mobile
 maestro test --test-output-dir=./maestro-results .maestro/browse-flow-release.yaml
 maestro test --test-output-dir=./maestro-results .maestro/order-flow-release.yaml
+maestro test --test-output-dir=./maestro-results .maestro/sg-browse-flow-release.yaml
+maestro test --test-output-dir=./maestro-results .maestro/sg-order-flow-release.yaml
 ```
+
+The Singapore flows are the Malaysia flows with a market switch at
+the start: launch (Malaysia is the default after a clearState
+reinstall), Me tab → market sheet → Singapore → submit, then back to
+Home. They check the JEM store chip and S$ prices on the menu, and
+the order flow also checks the order landed at Leafhaus SG JEM.
+Run the browse flow first — it places no order, so it is the safe
+one to shake out any market-switch problem with.
 
 Screenshots land under `./maestro-results/<timestamp>/<flow-name>/takeScreenshot/`
 (Maestro's default without the flag is `~/.maestro/tests`).
@@ -115,6 +125,10 @@ database (one row in `orders`, one in `order_items`). After the run,
 delete it in the Supabase dashboard: Table Editor > `orders`, delete the
 row with the pickup number shown on the confirmation screen, and its
 matching row in `order_items`.
+
+The same applies to `sg-order-flow-release.yaml` — its order goes to
+the **Singapore JEM store**, so check the store column when deleting
+it, and do not confuse it with a Malaysia test order.
 
 The pickup number is `T` + (201 + order count), so it is NOT always
 T0201 — if older test orders are still in the table, the new one takes
@@ -140,8 +154,37 @@ of times.
   on the keyboard and the order was never placed.
 - `browse-flow.yaml`, `order-flow.yaml` — dev-build variants (deep link +
   welcome-modal handling). Not the working path; kept as fallback.
+- `sg-browse-flow-release.yaml` — Singapore browse flow (release):
+  market switch via the Me tab, JEM store chip, S$ prices on the menu
+  (Jasmine Matcha S$ 4.90, White Peach S$ 4.90), White Peach details,
+  back, empty cart. Places no order; safe to run any number of times.
+  Added 30 Nov 2026.
+- `sg-order-flow-release.yaml` — Singapore order flow (release):
+  Jasmine Matcha Pure Tea, Large, No Ice, No Sugar, TEA20
+  (S$ 6.90 → S$ 5.52), order confirmation, details toggle, and the
+  order's store is Leafhaus SG JEM. Places a REAL order — delete it
+  in Supabase afterwards (see warning above). Added 30 Nov 2026.
 - `probe-text-match.yaml`, `probe-visibility.yaml` — one-off probes from
   the diagnosis; keep for reference, not part of the suite.
+
+## Singapore flows: what they check, and one bug they found
+
+The Singapore menu is the same 7 drinks at SGD prices (Jasmine Matcha
+Pure Tea S$ 4.90, Jasmine Green Milk Tea S$ 6.90, Brown Sugar Pearl
+Milk Tea S$ 6.90, White Peach Oolong Tea S$ 4.90, Mango Green Tea
+S$ 4.90, Roasted Oolong Milk Tea S$ 6.90, Lemon Honey Black Tea S$ 4.50;
+Large adds S$ 2.00). The flows check the switch itself (Me tab →
+market sheet → Singapore), the JEM store chip, the S$ prices, and —
+in the order flow — that the saved order's store is Leafhaus SG JEM.
+
+One thing the flows do NOT check, on purpose: the "Large is +RM 2.00"
+note on the Customise screen. That string is hardcoded with RM in
+every language (`src/translations.js`, `customise.largeNote`), so in
+Singapore it still says RM while the price next to it is S$ 6.90.
+The order flow checks the S$ total on the Add to Cart button instead.
+Fixing the note to use the market's currency is a separate app
+change — it needs the note to take the currency as a parameter, in
+all four languages, plus its Jest test updating.
 
 ## Diagnosis notes (25 Nov 2026)
 

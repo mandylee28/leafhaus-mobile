@@ -1,6 +1,6 @@
 // Component tests for the menu screen (src/screens/MenuScreen.js):
-// the 7-drink menu, search, category chips, and the Singapore
-// coming-soon state.
+// the 7-drink menu, search, category chips, the Singapore menu, and the
+// coming-soon state for a market with no stores yet.
 // The screen reads the cart and the market from context and the menu
 // from Supabase when configured, so all three are faked here: the cart
 // is empty, the market is Malaysia, and Supabase is replaced with "not
@@ -153,6 +153,9 @@ describe('MenuScreen', () => {
   // Tapping a store chip asks the cart to switch the store.
   test('tapping a store chip switches the store', () => {
     render(<MenuScreen />);
+    // The store-sync effect picks the first store on mount — clear that
+    // call so only the tap is counted below.
+    mockSetStore.mockClear();
     fireEvent.press(screen.getByText('Eco Botanic'));
     expect(mockSetStore).toHaveBeenCalledTimes(1);
     expect(mockSetStore).toHaveBeenCalledWith('Leafhaus MY Eco Botanic');
@@ -174,10 +177,10 @@ describe('MenuScreen', () => {
     expect(screen.queryByText('Cart')).toBeNull();
   });
 
-  // Singapore has no stores yet: the menu is replaced by a coming-soon
+  // A market with no stores yet: the menu is replaced by a coming-soon
   // card instead of the drink list.
-  test('Singapore shows a coming-soon card instead of the menu', () => {
-    mockMarket = MARKETS[1];
+  test('a coming-soon market shows the card instead of the menu', () => {
+    mockMarket = { ...MARKETS[1], comingSoon: true };
     render(<MenuScreen />);
     expect(screen.getByText(/Singapore — Coming soon/)).toBeOnTheScreen();
     expect(screen.queryByText('Jasmine Matcha Pure Tea')).toBeNull();
@@ -186,11 +189,21 @@ describe('MenuScreen', () => {
 
   // The coming-soon card offers a way back to the Malaysia menu.
   test('the coming-soon card switches back to Malaysia', () => {
-    mockMarket = MARKETS[1];
+    mockMarket = { ...MARKETS[1], comingSoon: true };
     render(<MenuScreen />);
     fireEvent.press(screen.getByText('Browse Malaysia stores'));
     expect(mockSetMarket).toHaveBeenCalledTimes(1);
     expect(mockSetMarket).toHaveBeenCalledWith('MY');
+  });
+
+  // A market with no stores at all shows the coming-soon card and picks
+  // no store.
+  test('a market with no stores shows the card and picks no store', () => {
+    mockMarket = { id: 'XX', name: 'Testland', flag: '🏳️', comingSoon: true, stores: [], currency: 'RM' };
+    render(<MenuScreen />);
+    expect(screen.getByText('Browse Malaysia stores')).toBeOnTheScreen();
+    expect(screen.queryByText('Jasmine Matcha Pure Tea')).toBeNull();
+    expect(mockSetStore).not.toHaveBeenCalled();
   });
 });
 
@@ -210,6 +223,43 @@ describe('MenuScreen in Malay', () => {
     expect(screen.getByText('Teh Hijau Mangga')).toBeOnTheScreen();
     expect(screen.getByPlaceholderText('Cari minuman…')).toBeOnTheScreen();
     expect(screen.getByText('Semua')).toBeOnTheScreen();
+  });
+});
+
+// The Singapore menu: JEM is the store, the prices are in SGD, and
+// there is no coming-soon card any more.
+describe('MenuScreen in Singapore', () => {
+  beforeEach(() => {
+    mockMarket = MARKETS[1];
+  });
+
+  // The JEM store chip is shown, and the Malaysia stores are not.
+  test('shows the JEM store chip', () => {
+    render(<MenuScreen />);
+    expect(screen.getByText('JEM')).toBeOnTheScreen();
+    expect(screen.queryByText('Horizon Mall')).toBeNull();
+  });
+
+  // The drink prices are in SGD: three drinks at S$ 4.90, three at
+  // S$ 6.90, one at S$ 4.50 — and no RM price anywhere.
+  test('shows the drink prices in SGD', () => {
+    render(<MenuScreen />);
+    expect(screen.getAllByText('S$ 4.90')).toHaveLength(3);
+    expect(screen.getAllByText('S$ 6.90')).toHaveLength(3);
+    expect(screen.getAllByText('S$ 4.50')).toHaveLength(1);
+    expect(screen.queryByText('RM 11.90')).toBeNull();
+  });
+
+  // Switching markets moves the picked store to the new market's first
+  // store, so an order never goes to a store in the other market.
+  test('switching markets moves the picked store to JEM', () => {
+    mockMarket = MARKETS[0];
+    mockStore = 'Leafhaus MY Horizon Mall';
+    const { rerender } = render(<MenuScreen />);
+    expect(mockSetStore).not.toHaveBeenCalled();
+    mockMarket = MARKETS[1];
+    rerender(<MenuScreen />);
+    expect(mockSetStore).toHaveBeenCalledWith('Leafhaus SG JEM');
   });
 });
 
@@ -256,6 +306,9 @@ describe('MenuScreen with Supabase configured', () => {
     expect(screen.getByText('DB Plain Tea')).toBeOnTheScreen();
     expect(screen.getByText('RM 12.50')).toBeOnTheScreen();
     expect(screen.getByText('Test Store')).toBeOnTheScreen();
+    // The built-in stores stay too: the database stores are added to
+    // them, not a replacement.
+    expect(screen.getByText('Horizon Mall')).toBeOnTheScreen();
     expect(screen.getByText('Vouchers: DB50')).toBeOnTheScreen();
     expect(screen.queryByText('Jasmine Matcha Pure Tea')).toBeNull();
     // A database drink with no built-in match has no photo; one whose id
@@ -293,6 +346,58 @@ describe('MenuScreen with Supabase configured', () => {
     expect(screen.getByText('茉莉绿茶加抹茶')).toBeOnTheScreen();
     expect(screen.getByText('DB Test Tea')).toBeOnTheScreen();
     expect(screen.queryByText('Jasmine Matcha Pure Tea')).toBeNull();
+  });
+
+  // Database drinks carry their SGD price: with the migration run, the
+  // menu shows the database price_sgd in Singapore. (The test price
+  // S$ 5.50 differs from the built-in S$ 4.90, so it proves the database
+  // value is the one shown.)
+  test('database drinks show their price_sgd in Singapore', async () => {
+    mockMarket = MARKETS[1];
+    mockSupabase.supabase = {
+      from: jest.fn((table) => ({
+        select: () => makeChain(
+          table === 'drinks'
+            ? { error: null, data: [
+                { id: 1, name: 'Jasmine Matcha Pure Tea', price: 11.9, price_sgd: 5.5, category: 'Matcha', description: 'Jasmine green tea with matcha' },
+              ] }
+            : dbRows[table]
+        ),
+      })),
+    };
+    render(<MenuScreen />);
+    // The database replaces the built-in menu: only its one drink stays.
+    // Assert on a boolean, not on the node itself: expect(node).toBeNull()
+    // serialises the whole fibre tree into the failure message, and
+    // waitFor retrying that every 50 ms starves the event loop, so the
+    // database load the test waits for can never finish.
+    await waitFor(() => {
+      expect(screen.queryByText('Mango Green Tea') === null).toBe(true);
+    });
+    expect(screen.getByText('S$ 5.50')).toBeOnTheScreen();
+    expect(screen.queryByText('RM 11.90')).toBeNull();
+  });
+
+  // Before the migration runs, the database has no price_sgd — the menu
+  // falls back to the built-in drink's SGD price.
+  test('database drinks without price_sgd fall back to the built-in SGD price', async () => {
+    mockMarket = MARKETS[1];
+    mockSupabase.supabase = {
+      from: jest.fn((table) => ({
+        select: () => makeChain(
+          table === 'drinks'
+            ? { error: null, data: [
+                { id: 2, name: 'Jasmine Green Milk Tea', price: 12.9, category: 'Milk Tea', description: 'Jasmine green tea, fresh milk' },
+              ] }
+            : dbRows[table]
+        ),
+      })),
+    };
+    render(<MenuScreen />);
+    await waitFor(() => {
+      expect(screen.queryByText('Mango Green Tea') === null).toBe(true);
+    });
+    expect(screen.getByText('S$ 6.90')).toBeOnTheScreen();
   });
 
   // When the database answers with errors or empty lists, the built-in

@@ -14,7 +14,7 @@ import {
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
-import { STATUS_STEPS, formatTime, localizeItemName, money } from '../data';
+import { STATUS_STEPS, currencyForStore, formatTime, localizeItemName, money } from '../data';
 import { fetchOrder, updateOrderStatus } from '../orders';
 import { optionLabel, paymentLabel, useLanguage } from '../i18n';
 
@@ -77,6 +77,9 @@ export default function OrderScreen() {
 
   const done = order.status >= 3;
 
+  // The currency follows the store the order was placed at.
+  const currency = currencyForStore(order.store);
+
   return (
     <View style={styles.wrap}>
       <Header title={t('order.title')} />
@@ -130,7 +133,7 @@ export default function OrderScreen() {
             </Text>
           </View>
           <Text>
-            {money(item.unitPrice)} × {item.qty}
+            {money(item.unitPrice, currency)} × {item.qty}
           </Text>
         </View>
       ))}
@@ -138,7 +141,7 @@ export default function OrderScreen() {
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text>{t('order.totalDiscount')}</Text>
-          <Text style={styles.discount}>- {money(order.discount)}</Text>
+          <Text style={styles.discount}>- {money(order.discount, currency)}</Text>
         </View>
         {order.voucher ? (
           <View style={styles.summaryRow}>
@@ -148,11 +151,11 @@ export default function OrderScreen() {
         ) : null}
         <View style={[styles.summaryRow, styles.summaryTotal]}>
           <Text style={styles.totalLabel}>{t('order.subtotal')}</Text>
-          <Text style={styles.totalLabel}>{money(order.total)}</Text>
+          <Text style={styles.totalLabel}>{money(order.total, currency)}</Text>
         </View>
         <View style={styles.summaryRow}>
           <Text>{paymentLabel(lang, order.payment)}</Text>
-          <Text>{money(order.total)}</Text>
+          <Text>{money(order.total, currency)}</Text>
         </View>
       </View>
 

@@ -1,0 +1,150 @@
+# Leafhaus — Singapore browse-only flow, RELEASE build. No order is
+# placed and nothing is written to the database, so it is safe to run
+# any number of times.
+#
+# What it does: launches (Malaysia is the default market), switches to
+# Singapore in the Me tab, then checks the Singapore menu — JEM is the
+# store, prices are in S$ — opens White Peach Oolong Tea's details,
+# goes back, then opens the empty cart.
+#
+# RELEASE BUILD ONLY. Run this against a release build installed with:
+#   npx expo run:ios --configuration Release
+# A release build has the JS bundle embedded — no Metro, no dev launcher,
+# no developer-menu welcome modal — so the app opens straight to the
+# menu and this flow needs no deep link and no modal handling.
+#
+# TEXT MATCHING: Maestro matches an element's WHOLE text. A drink card
+# is one accessibility element whose text is the concatenation of its
+# children ("Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine
+# green tea with matcha, S$ 4.90"), so a plain drink name never matches
+# anything. This flow therefore uses regex patterns (.*name.*) for text
+# checks and taps, and the full card string for waits and for tapping a
+# card. Photo testIDs (drink-photo-N) are NOT exposed to iOS
+# accessibility, so scrolling/tapping uses the drink name regex or the
+# full card string instead. Button and input testIDs (header-back,
+# tab-me, market-button, market-SG, market-submit) ARE exposed —
+# pressables are.
+#
+# MARKET SWITCH: launchApp with clearState reinstalls the app, which
+# wipes the saved market, so the app always starts in Malaysia. The
+# switch goes through the Me tab's market sheet (market-button opens
+# it, market-SG picks Singapore, market-submit applies it). The sheet
+# is a Modal — if a testID tap ever fails to land on it, tap the row
+# text ("Singapore") and the submit text ("Submit") instead.
+#
+# BOTTOM TABS: Home (menu stack, testID tab-home), the cup tab (cart,
+# testID tab-order), Orders (testID tab-orders) and Me (testID tab-me).
+#
+# Singapore prices in this flow (from src/data.js, verified against
+# the app): Jasmine Matcha Pure Tea S$ 4.90, White Peach Oolong Tea
+# S$ 4.90, Lemon Honey Black Tea S$ 4.50. Large adds S$ 2.00.
+appId: com.leafhaus.app
+name: Singapore browse flow (release) — JEM store, S$ prices, drink details, empty cart
+---
+# Release build: launchApp opens the app straight to the menu, in
+# Malaysia (clearState reinstalls, which wipes the saved market and
+# guarantees an empty cart).
+- launchApp:
+    clearState: true
+
+# Menu loads in Malaysia first. Wait for the full first-card string
+# (the card's whole accessibility text, verified in the probe run's
+# hierarchy dump).
+- extendedWaitUntil:
+    visible: "Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine green tea with matcha, RM 11.90"
+    timeout: 60000
+
+# Switch to Singapore in the Me tab.
+- tapOn:
+    id: "tab-me"
+- assertVisible:
+    text: "Guest"
+- tapOn:
+    id: "market-button"
+- assertVisible:
+    text: ".*Select Market.*"
+- tapOn:
+    id: "market-SG"
+- tapOn:
+    id: "market-submit"
+
+# Back on Me, the market row now shows Singapore.
+- assertVisible:
+    text: ".*Singapore.*"
+
+# Back to the menu, now in Singapore.
+- tapOn:
+    id: "tab-home"
+
+# Menu loads in Singapore. Wait for the full first-card string with
+# the SGD price.
+- extendedWaitUntil:
+    visible: "Jasmine Matcha Pure Tea, Jasmine Matcha Pure Tea, Jasmine green tea with matcha, S$ 4.90"
+    timeout: 60000
+
+# Singapore menu: JEM is the store chip, prices are in S$.
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"
+- assertVisible:
+    text: "JEM"
+- assertVisible:
+    text: ".*S\\$ 4\\.90.*"
+- takeScreenshot: menu-sg
+
+# The Welcome offer banner sits at the very bottom of the menu, below
+# all 7 drinks — it is off-screen on first load, so scroll down to it
+# before checking it.
+- scrollUntilVisible:
+    element:
+      text: ".*Welcome offer.*"
+    direction: DOWN
+- assertVisible:
+    text: ".*Welcome offer.*"
+
+# Scroll back up to White Peach Oolong Tea and open its details.
+- scrollUntilVisible:
+    element:
+      text: ".*White Peach Oolong Tea.*"
+    direction: UP
+# Tap the card by its full text, not the name regex: the name also exists
+# as the photo's accessibility label, so the regex can match the photo
+# instead of the card and the tap lands on nothing (seen in the Malaysia
+# browse flow on 2026-11-26). The full card string matches only the card
+# itself — and here it also checks the SGD price on the card.
+- assertVisible:
+    text: "White Peach Oolong Tea, White Peach Oolong Tea, White peach, roasted oolong, S$ 4.90"
+- tapOn:
+    text: "White Peach Oolong Tea, White Peach Oolong Tea, White peach, roasted oolong, S$ 4.90"
+
+# Drink details, then back to the menu.
+- assertVisible:
+    text: ".*Customise Drink.*"
+- assertVisible:
+    text: ".*White Peach Oolong Tea.*"
+- takeScreenshot: customise-white-peach-sg
+- tapOn:
+    id: "header-back"
+
+# Back on the menu. The menu was left scrolled down, so scroll back up
+# to the first drink before asserting it is visible.
+- scrollUntilVisible:
+    element:
+      text: ".*Jasmine Matcha Pure Tea.*"
+    direction: UP
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"
+
+# Empty cart state (the clearState launch guarantees an empty cart).
+# The cart is the middle bottom tab (the cup): the menu's old top-bar
+# Cart button is gone, so the tab is tapped by its testID.
+- tapOn:
+    id: "tab-order"
+- assertVisible:
+    text: ".*Your cart is empty.*"
+- takeScreenshot: cart-empty-sg
+
+# Back to the menu.
+- tapOn:
+    text: "Browse the Menu"
+- assertVisible:
+    text: ".*Jasmine Matcha Pure Tea.*"

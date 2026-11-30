@@ -32,6 +32,18 @@ function Probe() {
         <Text>Add A</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        testID="add-a-sg"
+        onPress={() => addItem({ ...drinkA, marketId: 'SG' })}
+      >
+        <Text>Add A in Singapore</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        testID="add-a-my"
+        onPress={() => addItem({ ...drinkA, marketId: 'MY' })}
+      >
+        <Text>Add A in Malaysia</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
         testID="add-a-2"
         onPress={() => addItem({ ...drinkA, qty: 2 })}
       >
@@ -100,6 +112,31 @@ describe('CartProvider', () => {
     fireEvent.press(screen.getByTestId('add-a'));
     fireEvent.press(screen.getByTestId('add-large'));
     expect(cartLines()).toEqual([drinkA, { ...drinkA, size: 'Large' }]);
+  });
+
+  // The same drink in Singapore is a separate line — it has a different
+  // price, so it must not merge into the Malaysia line.
+  test('addItem keeps the same drink in another market on its own line', () => {
+    renderProbe();
+    fireEvent.press(screen.getByTestId('add-a'));
+    fireEvent.press(screen.getByTestId('add-a-sg'));
+    expect(cartLines()).toEqual([drinkA, { ...drinkA, marketId: 'SG' }]);
+  });
+
+  // The same drink twice in Singapore merges, like it does in Malaysia.
+  test('addItem merges the same drink and options in Singapore', () => {
+    renderProbe();
+    fireEvent.press(screen.getByTestId('add-a-sg'));
+    fireEvent.press(screen.getByTestId('add-a-sg'));
+    expect(cartLines()).toEqual([{ ...drinkA, marketId: 'SG', qty: 2 }]);
+  });
+
+  // A line without a market is a Malaysia line, so it merges with one.
+  test('addItem merges a line without a market into a Malaysia line', () => {
+    renderProbe();
+    fireEvent.press(screen.getByTestId('add-a'));
+    fireEvent.press(screen.getByTestId('add-a-my'));
+    expect(cartLines()).toEqual([{ ...drinkA, qty: 2 }]);
   });
 
   test('setQty changes the quantity of one line', () => {

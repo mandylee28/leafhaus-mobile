@@ -135,4 +135,15 @@ describe('OrdersScreen', () => {
     fireEvent.press(screen.getByText('T0202 — Completed'));
     expect(mockNavigate).toHaveBeenCalledWith('Order', { orderId: 'ORD-2' });
   });
+
+  // A Singapore order in the list shows its total in S$, from the
+  // store it was placed at.
+  test('a Singapore order shows its total in S$', async () => {
+    mockFetchOrders.mockResolvedValueOnce([
+      { ...pastOrders[1], store: 'Leafhaus SG JEM', total: 4.9 },
+    ]);
+    render(<OrdersScreen />);
+    await screen.findByText('T0201 — Ordered');
+    expect(screen.getByText("1 item(s) · S$ 4.90 · Touch 'n Go")).toBeOnTheScreen();
+  });
 });

@@ -12,7 +12,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
-import { STATUS_STEPS, formatTime, money } from '../data';
+import { STATUS_STEPS, currencyForStore, formatTime, money } from '../data';
 import { fetchOrders } from '../orders';
 import { paymentLabel, useLanguage } from '../i18n';
 
@@ -68,7 +68,7 @@ export default function OrdersScreen() {
             {item.store} · {formatTime(item.time)}
           </Text>
           <Text style={styles.sub}>
-            {t('orders.items', { count: item.items.length })} · {money(item.total)} · {paymentLabel(lang, item.payment)}
+            {t('orders.items', { count: item.items.length })} · {money(item.total, currencyForStore(item.store))} · {paymentLabel(lang, item.payment)}
           </Text>
         </TouchableOpacity>
       )}
