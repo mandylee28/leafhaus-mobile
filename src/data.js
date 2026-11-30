@@ -66,15 +66,20 @@ export const DRINKS = [
 
 // A drink with its name and description in the given language. The
 // English name/desc stay on the drink as the canonical values (the cart
-// and the order history store them), so a drink without translations —
-// one loaded from the database, for example — just shows its English
-// name and description.
+// and the order history store them). A drink without translations of its
+// own — one loaded from the database, for example — is matched back to
+// the built-in drink by its English name, so it still shows in the
+// current language. A name that matches nothing is shown as stored.
 export function localizeDrink(drink, lang) {
   if (!drink) return drink;
+  const source =
+    drink.names || drink.descs
+      ? drink
+      : DRINKS.find((d) => d.name === drink.name) || drink;
   return {
     ...drink,
-    name: (drink.names && drink.names[lang]) || drink.name,
-    desc: (drink.descs && drink.descs[lang]) || drink.desc,
+    name: (source.names && source.names[lang]) || drink.name,
+    desc: (source.descs && source.descs[lang]) || drink.desc,
   };
 }
 

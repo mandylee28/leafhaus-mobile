@@ -265,6 +265,36 @@ describe('MenuScreen with Supabase configured', () => {
     expect(screen.getByTestId('drink-photo-3')).toBeOnTheScreen();
   });
 
+  // Database drinks are matched back to the built-in drink by their
+  // English name, so the menu still shows in the current language when
+  // it loads from the database — a name that matches nothing stays in
+  // English. (This is the bug where the menu stayed in English even
+  // though the rest of the app was in Chinese.)
+  test('database drinks show in the current language', async () => {
+    await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, 'zh-CN');
+    mockSupabase.supabase = {
+      from: jest.fn((table) => ({
+        select: () => makeChain(
+          table === 'drinks'
+            ? { error: null, data: [
+                { id: 1, name: 'Jasmine Matcha Pure Tea', price: 11.9, category: 'Matcha', description: 'Jasmine green tea with matcha' },
+                { id: 101, name: 'DB Test Tea', price: 12.5, category: 'Pure Tea', description: 'From the database' },
+              ] }
+            : dbRows[table]
+        ),
+      })),
+    };
+    render(
+      <LanguageProvider>
+        <MenuScreen />
+      </LanguageProvider>
+    );
+    expect(await screen.findByText('茉莉抹茶纯茶')).toBeOnTheScreen();
+    expect(screen.getByText('茉莉绿茶加抹茶')).toBeOnTheScreen();
+    expect(screen.getByText('DB Test Tea')).toBeOnTheScreen();
+    expect(screen.queryByText('Jasmine Matcha Pure Tea')).toBeNull();
+  });
+
   // When the database answers with errors or empty lists, the built-in
   // lists stay in place.
   test('keeps the built-in lists when the database answers with errors', async () => {

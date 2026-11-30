@@ -285,8 +285,22 @@ describe('localizeDrink and localizeItemName', () => {
     expect(localizeDrink(DRINKS[4], 'zh-CN').desc).toBe('新鲜芒果，茉莉绿茶');
   });
 
-  // A drink without translations — one loaded from the database — just
-  // shows its English name and description.
+  // A database drink whose English name matches a built-in drink is
+  // shown in the current language too — this is how the menu translates
+  // when it loads from the database.
+  test('localizeDrink translates a database drink by its English name', () => {
+    const dbDrink = {
+      id: 1,
+      name: 'Jasmine Matcha Pure Tea',
+      desc: 'Jasmine green tea with matcha',
+    };
+    expect(localizeDrink(dbDrink, 'zh-CN').name).toBe('茉莉抹茶纯茶');
+    expect(localizeDrink(dbDrink, 'zh-CN').desc).toBe('茉莉绿茶加抹茶');
+    expect(localizeDrink(dbDrink, 'ms').name).toBe('Teh Tulen Matcha Melati');
+  });
+
+  // A drink without translations whose name matches no built-in drink
+  // just shows its English name and description.
   test('localizeDrink falls back to English without translations', () => {
     const dbDrink = { id: 101, name: 'DB Test Tea', desc: 'From the database' };
     expect(localizeDrink(dbDrink, 'ms').name).toBe('DB Test Tea');

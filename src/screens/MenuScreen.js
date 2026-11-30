@@ -91,10 +91,10 @@ export default function MenuScreen() {
   }, []);
 
   const q = query.trim().toLowerCase();
-  // The menu is shown in the current language: names and descriptions
-  // come from the drink's own translations (database drinks have none,
-  // so they stay in English). Search matches the shown name/desc, and
-  // the drink handed to Customise is already localised.
+  // The menu is shown in the current language: a database drink has no
+  // translations of its own, so localizeDrink matches it back to the
+  // built-in drink by its English name. Search matches the shown
+  // name/desc, and the drink handed to Customise is already localised.
   const visible = drinks
     .map((d) => localizeDrink(d, lang))
     .filter((d) => {
