@@ -1,0 +1,82 @@
+# Leafhaus — Maestro UI tests on the Mac mini (self-hosted runner).
+#
+# Runs the two browse-only flows (Malaysia + Singapore) against a fresh
+# Release build on the iPhone simulator. The order flows are NOT run here:
+# they place real orders in live Supabase.
+#
+# Trigger: manual only (Actions tab -> Run workflow). The runner is the
+# Mac mini, so a run only starts while the Mac is on and the runner
+# service is running.
+#
+# Needs on the Mac: the runner registered for this repo, Xcode + CocoaPods,
+# and ~/Documents/Projects/leafhaus-mobile/.env (copied in below — .env is
+# not in git). Maestro CLI is installed by this workflow if missing.
+
+name: Maestro
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maestro
+  cancel-in-progress: false
+
+jobs:
+  maestro:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Copy .env from the Mac project folder
+        run: cp ~/Documents/Projects/leafhaus-mobile/.env .env
+
+      - name: Install Maestro CLI
+        run: |
+          if ! command -v maestro >/dev/null 2>&1; then
+            curl -Ls "https://get.maestro.mobile.dev" | bash
+          fi
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --non-interactive
+
+      - name: Build Release app for simulator
+        run: |
+          xcodebuild -workspace ios/Leafhaus.xcworkspace \
+            -scheme Leafhaus \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath ios/build \
+            build
+
+      - name: Boot simulator and install app
+        run: |
+          xcrun simctl boot "iPhone 18 Pro" 2>/dev/null || true
+          xcrun simctl bootstatus "iPhone 18 Pro" -b
+          xcrun simctl install booted ios/build/Build/Products/Release-iphonesimulator/Leafhaus.app
+
+      - name: Run Malaysia browse flow
+        run: maestro test --test-output-dir=./maestro-results .maestro/browse-flow-release.yaml
+
+      - name: Run Singapore browse flow
+        run: maestro test --test-output-dir=./maestro-results .maestro/sg-browse-flow-release.yaml
+
+      - name: Upload Maestro results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-results
+          path: maestro-results/
+          retention-days: 7
