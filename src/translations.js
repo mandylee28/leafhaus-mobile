@@ -25,7 +25,6 @@ export const STRINGS = {
     'tabs.home': 'Home',
     'tabs.orders': 'Orders',
     'tabs.me': 'Me',
-    'header.back': '‹ Back',
     'gift.label': 'Gift',
     'menu.comingSoonTitle': '{flag} {name} — Coming soon',
     'menu.comingSoonText':
@@ -129,7 +128,6 @@ export const STRINGS = {
     'tabs.home': '首页',
     'tabs.orders': '订单',
     'tabs.me': '我的',
-    'header.back': '‹ 返回',
     'gift.label': '礼物',
     'menu.comingSoonTitle': '{flag} {name} — 即将推出',
     'menu.comingSoonText': 'Leafhaus 门店正在来到新加坡。先看看马来西亚的菜单吧。',
@@ -229,7 +227,6 @@ export const STRINGS = {
     'tabs.home': '首頁',
     'tabs.orders': '訂單',
     'tabs.me': '我的',
-    'header.back': '‹ 返回',
     'gift.label': '禮物',
     'menu.comingSoonTitle': '{flag} {name} — 即將推出',
     'menu.comingSoonText': 'Leafhaus 門市正在來到新加坡。先看看馬來西亞的菜單吧。',
@@ -329,7 +326,6 @@ export const STRINGS = {
     'tabs.home': 'Utama',
     'tabs.orders': 'Pesanan',
     'tabs.me': 'Saya',
-    'header.back': '‹ Kembali',
     'gift.label': 'Hadiah',
     'menu.comingSoonTitle': '{flag} {name} — Akan datang',
     'menu.comingSoonText':

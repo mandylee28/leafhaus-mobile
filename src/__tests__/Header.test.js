@@ -28,16 +28,16 @@ describe('Header', () => {
     expect(screen.getByText('Customise Drink')).toBeOnTheScreen();
   });
 
-  // The back button is always there, on the left of the bar.
+  // The back button is just an arrow, on the left of the bar — no word.
   test('renders the back button', () => {
     render(<Header title="My Orders" />);
-    expect(screen.getByText('‹ Back')).toBeOnTheScreen();
+    expect(screen.getByText('‹')).toBeOnTheScreen();
   });
 
   // Tapping back goes back — the Header itself does not decide where to.
   test('pressing back calls navigation.goBack', () => {
     render(<Header title="Your Cart" />);
-    fireEvent.press(screen.getByText('‹ Back'));
+    fireEvent.press(screen.getByText('‹'));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 });
