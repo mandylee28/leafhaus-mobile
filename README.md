@@ -5,7 +5,8 @@
 Leafhaus is a tea drink ordering **mobile app** built with Expo + React Native.
 Browse the menu, customise a drink, add it to your cart, apply a voucher, and
 place a pickup order. Track the order from Ordered to Completed, and revisit
-past orders in My Orders.
+past orders in My Orders. Two markets (Malaysia and Singapore) and four
+languages (English, Simplified Chinese, Traditional Chinese, Bahasa Melayu).
 
 This is the mobile version of the Leafhaus web app. It uses the same Supabase
 (hosted PostgreSQL) database — stores, drinks, vouchers, orders and
@@ -53,8 +54,12 @@ the device only. The menu screen shows which mode the app is in.
 - 7 tea drinks with search and category filters (All, Milk Tea, Pure Tea,
   Fruit Tea, Matcha)
 - Store picker: Leafhaus MY Horizon Mall, Leafhaus MY Eco Botanic,
-  Leafhaus MY Aeon Bukit Indah
-- Drink customisation: size (Regular / Large +RM 2.00), ice level, sweetness
+  Leafhaus MY Aeon Bukit Indah, Leafhaus SG JEM (Singapore market)
+- Market switcher (Malaysia / Singapore) with prices in RM / S$, and a
+  language switcher (English, Simplified Chinese, Traditional Chinese,
+  Bahasa Melayu)
+- Drink customisation: size (Regular / Large, +2.00 in the market's
+  currency), ice level, sweetness
 - Cart with quantity editing
 - Checkout with vouchers and payment methods (Touch 'n Go, card, cash)
 - Order placement generates a pickup number (e.g. T0201) and earns
@@ -81,7 +86,7 @@ npm test
 ```
 
 The full suite takes about 30 seconds (most of it is the component
-tests starting up React Native). What is covered (137 tests in
+tests starting up React Native). What is covered (255 tests in
 `src/__tests__/`):
 
 - `pricing.test.js` — Regular vs Large prices (+RM 2.00), `money()`
@@ -174,14 +179,33 @@ tests starting up React Native). What is covered (137 tests in
   that render their children — see the mock notes below — because the
   real native views never mount their children under Jest.
 
-Coverage (`npx jest --coverage`, files touched by tests only):
-statements 100%, lines 100%, functions 100%, branches 98.99%.
-Every file is 100% on every measure except MenuScreen, which is 100%
-except two branches (96%) — the `large` flag of its cup drawing is
-never set anywhere in the app, so those two branches cannot be reached
-without changing the app. That is the only uncovered code left, and it
-is deliberate: reaching 100% branches would mean drawing a large cup
-that no screen ever shows.
+- `MeScreen.test.js` — the guest profile, Tea Leaves added up from saved
+  orders, the first-order hint, My Benefits and Help Centre expanding, and
+  the market and language sheets: picking Singapore or Bahasa Melayu and
+  submitting switches it, closing without submitting keeps the old choice,
+  and the Singapore row shows no coming-soon label.
+- `i18n.test.js` — looking strings up in each language, falling back to
+  English, filling in `{vars}`, translating stored option and payment
+  values, loading a saved language or the device locale, and
+  `localizeDrink` translating a database drink by its English name.
+- `market.test.js` — starting with Malaysia, loading a saved Singapore
+  choice, ignoring an unknown saved id, and `setMarket` switching and
+  saving.
+- `translations.test.js` — every English key exists in all four languages,
+  and every drink has a name and description in all four.
+- `FloatingGift.test.js` — the gift button, lid and confetti dots render,
+  and tapping it calls `onPress`.
+
+Coverage (`npx jest --coverage`): statements 100%, branches 100%,
+functions 100%, lines 100%.
+
+End-to-end tests run with Maestro (`.maestro/`) on the iOS Simulator
+against a Release build. The browse flows (Malaysia and Singapore) check
+the store chips, prices and menu without placing an order; the order
+flows place a real order in live Supabase (Jasmine Matcha Large + TEA20
+= S$ 5.52 in Singapore), so they are run by hand, not in CI. GitHub
+Actions runs the two browse flows on the Mac mini (self-hosted runner,
+manual trigger only) — see `.github/workflows/maestro.yml`.
 
 The pickup number comes from the order count (`T` + 201 + count), so
 two orders placed at the same moment can both compute the same number.
@@ -261,16 +285,20 @@ means the app itself would calculate the wrong price.
 
 ## Files
 
-- `App.js` — navigation (Menu, Customise, Cart, Order, Orders)
+- `App.js` — navigation (Menu, Customise, Cart, Order, Orders, Me)
 - `index.js` — Expo entry point
 - `src/theme.js` — cream / gold / navy colours
 - `src/data.js` — built-in menu data (fallback when Supabase is not configured)
 - `src/pricing.js` — pure price maths: unit price, voucher rates, cart totals
 - `src/supabase.js` — Supabase client, created from the `.env` values
 - `src/cart.js` — cart state shared by the screens
+- `src/market.js` — market state (Malaysia / Singapore), saved on the device
+- `src/i18n.js` — language state, device locale, saved choice
+- `src/translations.js` — every UI string in four languages
 - `src/orders.js` — order storage: Supabase when configured, AsyncStorage fallback
 - `src/Header.js` — shared top bar (back button + title) for the inner screens
-- `src/__tests__/` — Jest tests: unit tests (`pricing.test.js`, `cart.test.js`, `orders.test.js`, `orders-storage.test.js`, `cart-context.test.js`, `supabase.test.js`) and component tests (`Header.test.js`, `CustomiseScreen.test.js`, `MenuScreen.test.js`, `CartScreen.test.js`, `OrderScreen.test.js`, `OrdersScreen.test.js`, `App.test.js`)
+- `src/components/FloatingGift.js` — the gift-box button on the Menu screen
+- `src/__tests__/` — Jest tests: unit tests (`pricing.test.js`, `cart.test.js`, `orders.test.js`, `orders-storage.test.js`, `cart-context.test.js`, `supabase.test.js`, `market.test.js`, `i18n.test.js`, `translations.test.js`) and component tests (`Header.test.js`, `CustomiseScreen.test.js`, `MenuScreen.test.js`, `CartScreen.test.js`, `OrderScreen.test.js`, `OrdersScreen.test.js`, `MeScreen.test.js`, `FloatingGift.test.js`, `App.test.js`)
 - `jest.config.js` — Jest preset (`jest-expo`)
 - `jest.setup.js` — test setup: mocks AsyncStorage (a phone-only module)
 - `src/screens/MenuScreen.js` — store picker, search, categories, menu
@@ -278,5 +306,7 @@ means the app itself would calculate the wrong price.
 - `src/screens/CartScreen.js` — cart, voucher, payment, place order
 - `src/screens/OrderScreen.js` — pickup number, Tea Leaves, status tracker
 - `src/screens/OrdersScreen.js` — order history
+- `src/screens/MeScreen.js` — profile, Tea Leaves, market and language sheets
+- `.maestro/` — Maestro end-to-end flows (Malaysia and Singapore, browse and order) and notes
 - `.env.example` — Supabase URL / anon key placeholders (copy to `.env`)
 - `.env` — your real Supabase details (gitignored, never committed)
