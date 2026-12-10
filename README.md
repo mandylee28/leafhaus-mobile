@@ -72,6 +72,15 @@ the device only. The menu screen shows which mode the app is in.
 - One order is one country: adding a drink from the other market asks
   first, then clears the cart and starts a new order
 
+## Screenshots
+
+Taken on an iPhone in Expo Go (Singapore market, JEM store):
+
+<img src="assets/screenshots/menu-sg.jpg" width="280" alt="Singapore menu at JEM"> <img src="assets/screenshots/cart-sg.jpg" width="280" alt="Cart with a TEA20 voucher applied">
+
+- **Menu** — the Singapore menu at JEM, prices in S$.
+- **Cart** — 2 × Jasmine Matcha Pure Tea with TEA20 (20% off), S$ 7.84 total.
+
 ## Testing
 
 Automated tests run with Jest (the `jest-expo` preset, which matches
