@@ -1,12 +1,12 @@
 // Leafhaus — Drink customisation screen: size, ice, sweetness, quantity.
 
 import React, { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
 import { money } from '../data';
-import { useCart } from '../cart';
+import { cartMarketIds, useCart } from '../cart';
 import { useMarket } from '../market';
 import { optionLabel, useLanguage } from '../i18n';
 
@@ -36,7 +36,7 @@ export default function CustomiseScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { drink } = route.params;
-  const { addItem } = useCart();
+  const { cart, addItem, clearCart } = useCart();
   const { market } = useMarket();
   const { t } = useLanguage();
 
@@ -50,7 +50,32 @@ export default function CustomiseScreen() {
   function addToCart() {
     // The drink already carries this market's price (the Menu sets it),
     // and the line carries the market so the cart prices it the same way.
-    addItem({ drinkId: drink.id, size, ice, sweet, qty, marketId: market.id });
+    const item = { drinkId: drink.id, size, ice, sweet, qty, marketId: market.id };
+    // One order is one country: adding a drink from another market
+    // starts a new order, so ask before clearing the cart.
+    const cartMarkets = cartMarketIds(cart);
+    if (cartMarkets.length > 0 && !cartMarkets.includes(market.id)) {
+      Alert.alert(
+        t('customise.newOrderTitle'),
+        t('customise.newOrderMessage', {
+          from: t(`market.${cartMarkets[0]}`),
+          to: t(`market.${market.id}`),
+        }),
+        [
+          { text: t('customise.keepCart'), style: 'cancel' },
+          {
+            text: t('customise.clearCartAdd'),
+            onPress: () => {
+              clearCart();
+              addItem(item);
+              navigation.navigate('Cart');
+            },
+          },
+        ]
+      );
+      return;
+    }
+    addItem(item);
     navigation.navigate('Cart');
   }
 

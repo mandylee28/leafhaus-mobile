@@ -55,3 +55,12 @@ export function useCart() {
   if (!ctx) throw new Error('useCart must be used inside CartProvider');
   return ctx;
 }
+
+// The markets in a cart, each once, in the order they were added.
+// A line without a market is a Malaysia line. One order is one country,
+// so a cart with more than one market here cannot be placed: the
+// Customise screen asks before a second market is added, and the Cart
+// screen refuses a mixed cart at order time.
+export function cartMarketIds(cart) {
+  return [...new Set(cart.map((item) => item.marketId || 'MY'))];
+}

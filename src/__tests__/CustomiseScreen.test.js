@@ -7,13 +7,21 @@
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { DRINKS, MARKETS } from '../data';
 
-// The drink being customised: Jasmine Matcha Pure Tea, RM 11.90.
-const matcha = DRINKS.find((d) => d.id === 1);
+// The confirmation dialog: the tests press its buttons directly.
+const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
 const mockNavigate = jest.fn();
 const mockAddItem = jest.fn();
+const mockClearCart = jest.fn();
+
+// The cart contents for the current test; empty unless a test fills it.
+let mockCart = [];
+
+// The drink being customised: Jasmine Matcha Pure Tea, RM 11.90.
+const matcha = DRINKS.find((d) => d.id === 1);
 
 // The drink id for the current test; each test can change it before render.
 // A test can also set mockDrink to a whole drink object (e.g. one with no
@@ -38,9 +46,19 @@ jest.mock('@react-navigation/native', () => ({
   }),
 }));
 
-// Fake cart: the screen only needs addItem().
+// Fake cart: the screen reads the cart and calls addItem/clearCart.
+// cartMarketIds is the real helper — the tests check the screen's
+// decision, not a fake of it. (The factory runs before the consts above
+// are initialised, so the fn is read through requireActual, like the
+// data mock in CartScreen.test.js.)
 jest.mock('../cart', () => ({
-  useCart: () => ({ addItem: mockAddItem }),
+  useCart: () => ({
+    cart: mockCart,
+    addItem: mockAddItem,
+    clearCart: mockClearCart,
+  }),
+  cartMarketIds: (...args) =>
+    jest.requireActual('../cart').cartMarketIds(...args),
 }));
 
 // Fake market: the screen reads the market for its currency.
@@ -53,6 +71,9 @@ import CustomiseScreen from '../screens/CustomiseScreen';
 beforeEach(() => {
   mockNavigate.mockClear();
   mockAddItem.mockClear();
+  mockClearCart.mockClear();
+  alertSpy.mockClear();
+  mockCart = [];
   mockDrink = null;
   mockDrinkId = 1;
   mockMarket = MARKETS[0];
@@ -201,5 +222,83 @@ describe('CustomiseScreen', () => {
     fireEvent.press(screen.getByText('Large'));
     expect(screen.getByText('S$ 6.90')).toBeOnTheScreen();
     expect(screen.getByText('Large is +S$ 2.00')).toBeOnTheScreen();
+  });
+
+  // One order is one country: the cart has a Malaysia drink and this
+  // drink is Singapore, so adding it asks first instead of mixing the
+  // two markets in one cart.
+  test('adding a drink from another market asks before clearing the cart', () => {
+    mockCart = [
+      {
+        drinkId: 4,
+        size: 'Regular',
+        ice: 'Normal Ice',
+        sweet: 'Normal Sweet',
+        qty: 2,
+        marketId: 'MY',
+      },
+    ];
+    mockMarket = MARKETS[1];
+    mockDrink = { ...matcha, price: 4.9 };
+    render(<CustomiseScreen />);
+    fireEvent.press(screen.getByText('Add to Cart · S$ 4.90'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe('Start a new order?');
+    expect(alertSpy.mock.calls[0][1]).toContain('Malaysia');
+    expect(alertSpy.mock.calls[0][1]).toContain('Singapore');
+    expect(mockAddItem).not.toHaveBeenCalled();
+    expect(mockClearCart).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  // Confirming the new order clears the old cart, adds the drink and
+  // opens the Cart — the buttons are [Keep my cart, Clear cart & add].
+  test('confirming a new order clears the cart and adds the drink', () => {
+    mockCart = [
+      {
+        drinkId: 4,
+        size: 'Regular',
+        ice: 'Normal Ice',
+        sweet: 'Normal Sweet',
+        qty: 2,
+        marketId: 'MY',
+      },
+    ];
+    mockMarket = MARKETS[1];
+    mockDrink = { ...matcha, price: 4.9 };
+    render(<CustomiseScreen />);
+    fireEvent.press(screen.getByText('Add to Cart · S$ 4.90'));
+    alertSpy.mock.calls[0][2][1].onPress();
+    expect(mockClearCart).toHaveBeenCalledTimes(1);
+    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    expect(mockAddItem).toHaveBeenCalledWith({
+      drinkId: matcha.id,
+      size: 'Regular',
+      ice: 'Normal Ice',
+      sweet: 'Less Sweet',
+      qty: 1,
+      marketId: 'SG',
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('Cart');
+  });
+
+  // A drink from the cart's own market adds straight away, with no
+  // confirmation dialog.
+  test('adding a drink from the same market needs no confirmation', () => {
+    mockCart = [
+      {
+        drinkId: 4,
+        size: 'Regular',
+        ice: 'Normal Ice',
+        sweet: 'Normal Sweet',
+        qty: 2,
+        marketId: 'MY',
+      },
+    ];
+    render(<CustomiseScreen />);
+    fireEvent.press(screen.getByText('Add to Cart · RM 11.90'));
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('Cart');
   });
 });

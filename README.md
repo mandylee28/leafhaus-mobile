@@ -69,6 +69,8 @@ the device only. The menu screen shows which mode the app is in.
 - Discount / subtotal / payment summary, order time and order number
 - My Orders history — from the Supabase database when configured (newest
   first, latest 20), otherwise from AsyncStorage on the device
+- One order is one country: adding a drink from the other market asks
+  first, then clears the cart and starts a new order
 
 ## Testing
 
@@ -86,7 +88,7 @@ npm test
 ```
 
 The full suite takes about 30 seconds (most of it is the component
-tests starting up React Native). What is covered (255 tests in
+tests starting up React Native). What is covered (263 tests in
 `src/__tests__/`):
 
 - `pricing.test.js` — Regular vs Large prices (+RM 2.00), `money()`
@@ -107,7 +109,9 @@ tests starting up React Native). What is covered (255 tests in
   raising the quantity updates the button total. Also: the − button never
   drops the quantity below 1, and a drink other than Jasmine Matcha
   defaults to Normal Sweet. The drink photo is shown at the top, and a
-  drink with no photo shows none.
+  drink with no photo shows none. Adding a drink from the other market
+  than the cart's asks first (confirming clears the cart and starts a
+  new order); adding from the same market needs no confirmation.
 - `MenuScreen.test.js` — all 7 drink names, the brand and search box, the
   category chips, the local-mode database status (Supabase is faked as
   "not configured", so the built-in menu is used), search filtering
@@ -130,7 +134,10 @@ tests starting up React Native). What is covered (255 tests in
   method. Also: a failed save shows an alert and keeps the cart,
   placing with a voucher passes the voucher code, placing with no store
   picked uses the first store, and pressing Place Order twice while the
-  first order is still placing only saves once. Each cart item shows its
+  first order is still placing only saves once. A Singapore cart prices
+  in SGD and orders from JEM, and a cart with lines from two countries
+  cannot be placed at all — it shows a clear message and never saves.
+  Each cart item shows its
   drink photo in the thumbnail, and a drink with no photo shows just its
   coloured background.
 - `OrderScreen.test.js` — the loading indicator, the pickup number,
@@ -166,7 +173,9 @@ tests starting up React Native). What is covered (255 tests in
   options into one line, keeping a different size on its own line,
   changing a quantity (including 0 removing the line, and leaving the
   other lines alone), clearing the cart, picking a store, and `useCart`
-  throwing outside the provider.
+  throwing outside the provider. Also: `cartMarketIds` lists the cart's
+  markets (an empty cart has none, a line without a market counts as
+  Malaysia).
 - `supabase.test.js` — `isSupabaseConfigured` is false with no variables
   or with the placeholder URL/key or only one of them set, and true with
   a real-looking URL and key (in which case a client is created with

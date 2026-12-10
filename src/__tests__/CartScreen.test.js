@@ -35,6 +35,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 // Fake cart: the screen reads cart/store and calls setQty/clearCart.
+// cartMarketIds is the real helper — the tests check the screen's
+// decision, not a fake of it. (The factory runs before the consts above
+// are initialised, so the fn is read through requireActual, like the
+// data mock below.)
 jest.mock('../cart', () => ({
   useCart: () => ({
     cart: mockCart,
@@ -42,6 +46,8 @@ jest.mock('../cart', () => ({
     clearCart: mockClearCart,
     store: mockStore,
   }),
+  cartMarketIds: (...args) =>
+    jest.requireActual('../cart').cartMarketIds(...args),
 }));
 
 // Fake market: the screen reads the market's stores.
@@ -368,5 +374,24 @@ describe('CartScreen', () => {
         total: 4.9,
       })
     );
+  });
+
+  // A cart with lines from two countries cannot be placed at all: the
+  // screen refuses it with a clear message and never saves it — it must
+  // not reach the database as one order with mixed currencies.
+  test('a mixed-market cart cannot be placed and is never saved', () => {
+    mockCart = [
+      { drinkId: 1, size: 'Regular', ice: 'Normal Ice', sweet: 'Less Sweet', qty: 2, marketId: 'SG' },
+      { drinkId: 4, size: 'Regular', ice: 'Normal Ice', sweet: 'Normal Sweet', qty: 2, marketId: 'MY' },
+    ];
+    render(<CartScreen />);
+    fireEvent.press(screen.getByText(/Place Order/));
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Two countries in one order',
+      'An order can only have drinks from one country. Please remove the items from the other country first.'
+    );
+    expect(mockSaveOrder).not.toHaveBeenCalled();
+    expect(mockClearCart).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

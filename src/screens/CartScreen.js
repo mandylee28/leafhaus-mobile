@@ -20,7 +20,7 @@ import { useNavigation } from '@react-navigation/native';
 import { COLORS } from '../theme';
 import Header from '../Header';
 import { DRINKS, LEAVES_PER_ORDER, currencyForMarket, localizeDrink, money } from '../data';
-import { useCart } from '../cart';
+import { cartMarketIds, useCart } from '../cart';
 import { useMarket } from '../market';
 import { saveOrder } from '../orders';
 import { calcTotals, unitPrice, voucherRate } from '../pricing';
@@ -65,6 +65,14 @@ export default function CartScreen() {
 
   async function placeOrder() {
     if (cart.length === 0 || placing) return;
+    // One order is one country. The Customise screen already asks before
+    // a second market is added, but a mixed cart must never be saved even
+    // if it got here another way — refuse it with a clear message instead
+    // of the generic connection error.
+    if (cartMarketIds(cart).length > 1) {
+      Alert.alert(t('cart.mixedMarketTitle'), t('cart.mixedMarketMessage'));
+      return;
+    }
     setPlacing(true);
     try {
       const order = await saveOrder({

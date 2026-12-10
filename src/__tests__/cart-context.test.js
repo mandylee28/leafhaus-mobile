@@ -7,7 +7,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { Text, TouchableOpacity } from 'react-native';
-import { CartProvider, useCart } from '../cart';
+import { CartProvider, cartMarketIds, useCart } from '../cart';
 
 const drinkA = {
   drinkId: 1,
@@ -178,6 +178,38 @@ describe('CartProvider', () => {
     renderProbe();
     fireEvent.press(screen.getByTestId('pick-store'));
     expect(screen.getByTestId('store').props.children).toBe('Eco Botanic');
+  });
+});
+
+describe('cartMarketIds', () => {
+  // An empty cart has no market.
+  test('an empty cart has no markets', () => {
+    expect(cartMarketIds([])).toEqual([]);
+  });
+
+  // A line without a market is a Malaysia line.
+  test('a line without a market counts as Malaysia', () => {
+    expect(cartMarketIds([drinkA])).toEqual(['MY']);
+  });
+
+  // Lines from one market give that market once, however many lines.
+  test('lines from one market give that market once', () => {
+    expect(
+      cartMarketIds([
+        drinkA,
+        { ...drinkA, size: 'Large' },
+        { ...drinkA, marketId: 'MY' },
+      ])
+    ).toEqual(['MY']);
+  });
+
+  // Lines from two markets give both — a cart like this cannot be
+  // placed, so the screens refuse it (see CustomiseScreen and
+  // CartScreen).
+  test('lines from two markets give both markets', () => {
+    expect(
+      cartMarketIds([drinkA, { ...drinkA, marketId: 'SG' }])
+    ).toEqual(['MY', 'SG']);
   });
 });
 
